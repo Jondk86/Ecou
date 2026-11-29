@@ -153,6 +153,7 @@ function fm1Send(bytes,when){if(!fm1.live)return;fm1Log('out',bytes);
   if(fm1.via==='ble'){var d=when!=null&&ctx?Math.max(0,(when-ctx.currentTime)*1000):0;if(d<4)bleSend(bytes);else setTimeout(function(){bleSend(bytes);},d);}}
 /* incoming: notes/CC drive Ecou, clock can drive the transport, DX7 voice dumps import */
 function fm1In(d){if(!d||!d.length)return;var st=d[0];if(st!==0xF8&&st!==0xFE)fm1Log('in',d);
+  if(fm1.probe)return; /* FM-1 probe is listening: log only, don't play Ecou or import dumps */
   if(st===0xF0){var v=FMC.parseSyx(d);if(v.length){if(v.length===1){if(engine!=='fm')setEngine('fm');fmSetPatch(v[0],FMC.name(v[0]),true);toast('Voice “'+FMC.name(v[0])+'” received from FM-1.',2200);}else{fmBank=v;renderFM();toast(v.length+' voices received from FM-1.',2200);}}return;}
   if(st===0xF8){if(fm1.follow)fm1ClockIn();return;}
   if(st===0xFA&&fm1.follow){fm1.lastClock=[];if(!seq.on)transportStart(seq.mode||'arrange');return;}

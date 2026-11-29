@@ -43,6 +43,7 @@
     "js/21-piano-roll.js",
     "js/22-verb-mastereq-ref.js",
     "js/23-fm-synth-hardware.js",
+    "js/23a-fm1-probe.js",
     "js/24-loop-builder.js",
     "js/25-studio-timeline.js",
     "js/25a-automation-lanes.js",
