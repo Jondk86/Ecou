@@ -53,6 +53,7 @@
     "js/30-harmony-score-follow.js",
     "js/31-tabs.js",
     "js/32-transcription.js",
+    "js/32a-trx-grid-chords.js",
     "js/33-samples-amp-rig.js",
     "js/34-garage-instruments.js",
     "js/35-band-engine.js",
