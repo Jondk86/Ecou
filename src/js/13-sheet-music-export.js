@@ -70,10 +70,11 @@ function toABC(sd,bpl){bpl=bpl||4;
       var b=Math.floor(g.s/16);if(b!==bar){if(bar>=0)out+=' |'+((b%bpl===0)?'\n':' ');bar=b;state={};if(i===secFV)out+=secAbcMark(b);}
       var ps=pieces(g.d);
       ps.forEach(function(d,j){
-        if(!g.notes){out+='z'+d+' ';return;}
+        var cs=(j===0&&i===secFV&&sd.chs&&sd.chs[g.s])?'"'+sd.chs[g.s]+'"':'';
+        if(!g.notes){out+=cs+'z'+d+' ';return;}
         var tie=j<ps.length-1||g.tie,ns=g.notes.slice().sort(function(a,b){return a.m-b.m;}),str='';
         ns.forEach(function(n){var sp=spell(n.m,f),kk=sp.step+sp.oct,cur=state[kk]!=null?state[kk]:sigAlter(sp.step,f),acc='';if(sp.alter!==cur){acc=sp.alter===1?'^':sp.alter===-1?'_':'=';state[kk]=sp.alter;}str+=acc+abcPitch(sp);});
-        out+=(ns.length>1?'['+str+']':str)+d+(tie?'-':'')+' ';
+        out+=cs+(ns.length>1?'['+str+']':str)+d+(tie?'-':'')+' ';
       });
     });
     L.push(out+' |]');
@@ -100,7 +101,7 @@ function toMusicXML(sd){
   var f=sd.key[1],mode=sd.key[2],x='<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0">\n';
   x+='<work><work-title>'+xesc((sd.title||project.name)||'Untitled')+'</work-title></work>\n<identification><encoding><software>Ecou</software></encoding></identification>\n<part-list>\n';
   sd.parts.forEach(function(p,i){x+='<score-part id="P'+(i+1)+'"><part-name>'+xesc(p.name)+'</part-name>'+(p.drum?'':'<midi-instrument id="P'+(i+1)+'-I1"><midi-channel>'+(i+1)+'</midi-channel><midi-program>'+(GMPROG[p.ti]+1)+'</midi-program></midi-instrument>')+'</score-part>\n';});
-  x+='</part-list>\n';
+  x+='</part-list>\n';var hfv=-1;sd.parts.some(function(q,j){if(!q.drum){hfv=j;return true;}return false;});
   sd.parts.forEach(function(p,i){
     x+='<part id="P'+(i+1)+'">\n';var bar=-1;
     function open(b){x+='<measure number="'+(b+1)+'">';if(b===0){x+='<attributes><divisions>4</divisions><key><fifths>'+(p.drum?0:f)+'</fifths>'+(p.drum?'':'<mode>'+mode+'</mode>')+'</key><time><beats>4</beats><beat-type>4</beat-type></time><clef>'+(p.drum?'<sign>percussion</sign><line>2</line>':p.clef==='bass'?'<sign>F</sign><line>4</line>':'<sign>G</sign><line>2</line>')+'</clef></attributes>';
@@ -111,6 +112,7 @@ function toMusicXML(sd){
       var ps=pieces(g.d);
       ps.forEach(function(d,j){
         var t=XTYPE[d],typ='<type>'+t[0]+'</type>'+(t[1]?'<dot/>':'');
+        if(j===0&&i===hfv&&sd.chx&&sd.chx[g.s])x+=trxHarmXml(sd.chx[g.s],f<0);
         if(!g.notes){x+='<note><rest/><duration>'+d+'</duration>'+typ+'</note>';return;}
         var stop=j>0||(g.cont),start=j<ps.length-1||g.tie;
         var ns=p.drum?g.notes:g.notes.slice().sort(function(a,b){return a.m-b.m;}),seen={};
