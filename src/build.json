@@ -35,6 +35,7 @@
     "js/13-sheet-music-export.js",
     "js/14-offline-render.js",
     "js/15-song-doctor.js",
+    "js/15a-stem-master.js",
     "js/16-ui-nav-history.js",
     "js/17-stock-perform-pocket.js",
     "js/18-dub-horns-data.js",

@@ -243,3 +243,11 @@ nav button{overflow:hidden;white-space:nowrap}
 .rb{position:relative;height:74px;background:var(--s2);border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 0;font-size:10px}
 .rb i{position:absolute;left:30%;right:30%;border-radius:2px}
 .rb span{color:var(--mu)}
+
+/* Master a song: stem console */
+.sm-strips{display:grid;grid-template-columns:1fr;gap:10px;margin:8px 0}
+.sm-st{border:1px solid var(--line);border-radius:12px;padding:10px}
+.sm-st .row{justify-content:space-between;align-items:center}
+.sm-solo{min-height:40px;flex:none}.sm-solo[aria-pressed="true"]{background:var(--signal);color:#000}
+.sm-l{display:flex;flex-direction:column;gap:4px;margin-top:6px}.sm-l span{display:flex;justify-content:space-between}
+.sm-l input{width:100%;min-height:36px}.sm-adv{margin:4px 0 0}.sm-w{margin:6px 0 0;color:var(--warn)}
