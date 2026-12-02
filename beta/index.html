@@ -255,6 +255,14 @@ nav button{overflow:hidden;white-space:nowrap}
 .rb{position:relative;height:74px;background:var(--s2);border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 0;font-size:10px}
 .rb i{position:absolute;left:30%;right:30%;border-radius:2px}
 .rb span{color:var(--mu)}
+
+/* Master a song: stem console */
+.sm-strips{display:grid;grid-template-columns:1fr;gap:10px;margin:8px 0}
+.sm-st{border:1px solid var(--line);border-radius:12px;padding:10px}
+.sm-st .row{justify-content:space-between;align-items:center}
+.sm-solo{min-height:40px;flex:none}.sm-solo[aria-pressed="true"]{background:var(--signal);color:#000}
+.sm-l{display:flex;flex-direction:column;gap:4px;margin-top:6px}.sm-l span{display:flex;justify-content:space-between}
+.sm-l input{width:100%;min-height:36px}.sm-adv{margin:4px 0 0}.sm-w{margin:6px 0 0;color:var(--warn)}
 /* ===== Garage mode — tokens ===== */
 #t-gar{--gp:var(--s1);--gr:var(--s2);--gl:var(--line);--gm:var(--tx2);--k:var(--f-keys);--g:var(--f-gtr);--b:var(--f-bass);--d:var(--f-drums);--a:var(--f-vox);--l:var(--signal);--fam:var(--k);gap:12px;padding-bottom:8px}
 #t-gar.active{display:flex}
@@ -1144,6 +1152,7 @@ html.splash #splash{display:flex}
       <button data-qs="pads"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><b>Pads</b><span>beats</span></button>
       <button data-qs="song"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="9" height="4" rx="1.5"/><rect x="8" y="10.5" width="13" height="4" rx="1.5"/><rect x="5" y="16" width="8" height="4" rx="1.5"/></svg><b>Song</b><span>build it</span></button>
       <button data-qs="sing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg><b>Sing</b><span>auto-tune</span></button>
+      <button data-qs="master" aria-label="Master a song: import a song file, split it into 4 stems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M9 18V5M14 18v-7M19 18V7"/></svg><b>Master a song</b><span>4 stems</span></button>
       <button data-qs="morph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg><b>Morph</b><span>blend 2 sounds</span></button>
     </div>
     <button class="hm-learn" id="lnCard" aria-describedby="lnCardS"><span class="ic" aria-hidden="true">?</span><span class="tx"><b>Learn to make music</b><span id="lnCardS">3–5 min lessons</span></span><span class="go" aria-hidden="true">›</span></button>
@@ -3419,7 +3428,7 @@ function renderMixer(){
 /* ---------- MIX CONSOLE: channel strips, inserts, sends/returns, sidechain, LUFS targets, dub throw ---------- */
 var mxKeepSheet=false,MIX={rAm:false,rBm:false,tgt:'stream',custom:-14,match:false,last:null},mxBulk=false,mxSel=null,mxEls=[],RKEY=null;
 var MXTG=[['stream','Streaming',-14],['apple','Apple',-16],['loud','Loud',-9],['podcast','Podcast',-16],['custom','Custom',null]];
-var INSDEF={eq:{n:'EQ',p:{hp:20,lo:0,mf:1000,mid:0,hi:0,lp:20000}},comp:{n:'Comp',p:{thr:-18,ratio:3,att:0.01,rel:0.15,mk:0,key:-1,amt:9,krel:0.15}},sat:{n:'Sat',p:{drive:6,out:-3}},gate:{n:'Gate',p:{thr:-40,floor:-40}},dly:{n:'Delay',p:{time:0.25,fb:0.3,mix:0.25}}};
+var INSDEF={eq:{n:'EQ',p:{hp:20,lo:0,mf:1000,mid:0,hi:0,lp:20000}},comp:{n:'Comp',p:{thr:-18,ratio:3,att:0.01,rel:0.15,mk:0,key:-1,amt:9,krel:0.15,kin:1,kmode:0}},sat:{n:'Sat',p:{drive:6,out:-3}},gate:{n:'Gate',p:{thr:-40,floor:-40}},dly:{n:'Delay',p:{time:0.25,fb:0.3,mix:0.25}}};
 var INSP={hp:['Low cut',20,1000,'hz'],lo:['Low',-15,15,'db'],mf:['Mid freq',200,6000,'hz'],mid:['Mid',-15,15,'db'],hi:['High',-15,15,'db'],lp:['High cut',1500,20000,'hz'],thr:['Threshold',-60,0,'db'],ratio:['Ratio',1,20,'x'],att:['Attack',0.001,0.1,'ms'],rel:['Release',0.03,1,'ms'],mk:['Makeup',0,18,'db'],amt:['Duck depth',0,24,'db'],krel:['Duck release',0.04,0.6,'ms'],drive:['Drive',0,30,'db'],out:['Output',-18,6,'db'],floor:['Range',-80,0,'db'],time:['Time',0.02,1.5,'ms'],fb:['Feedback',0,0.9,'%'],mix:['Mix',0,1,'%']};
 function mixLoad(d){d=d&&typeof d==='object'?d:{};MIX.rAm=!!d.rAm;MIX.rBm=!!d.rBm;MIX.tgt=MXTG.some(function(x){return x[0]===d.tgt;})?d.tgt:'stream';MIX.custom=isFinite(+d.custom)&&d.custom!=null?clamp(+d.custom,-30,-5):-14;MIX.match=!!d.match;MT.tgt=mxTgtVal();}
 function mxTgtVal(){var e=MXTG.filter(function(x){return x[0]===MIX.tgt;})[0]||MXTG[0];return e[2]==null?MIX.custom:e[2];}
@@ -3436,14 +3445,14 @@ function insMake(s,ti){var p=s.p,o={all:[]},a=function(x){o.all.push(x);return x
   else if(s.type==='comp'){o.c=a(ctx.createDynamicsCompressor());o.mk=a(G(1));o.dk=a(G(1));o.c.connect(o.mk);o.mk.connect(o.dk);o.in=o.c;o.out=o.dk;
     var kt=tracks[p.key];if(p.key>=0&&p.key!==ti&&kt&&kt.n&&kt.n.keyT){/* sidechain: envelope follower on the key track drives the gain (fast + slow path, saturated) */
       o.kf=a(BQ('lowpass',140,0.7));o.rc=sh('abs');o.fl=a(BQ('lowpass',30,0.5));o.sl=a(BQ('lowpass',2.3,0.5));o.fg=a(G(0.8));o.sg=a(G(0.45));o.sens=a(G(3));o.sh=sh('env');o.dep=a(G(0));
-      kt.n.keyT.connect(o.kf);o.kf.connect(o.rc);o.tap={src:kt.n.keyT,dst:o.kf};o.rc.connect(o.fl);o.rc.connect(o.sl);o.fl.connect(o.fg);o.sl.connect(o.sg);o.fg.connect(o.sens);o.sg.connect(o.sens);o.sens.connect(o.sh);o.sh.connect(o.dep);o.dep.connect(o.dk.gain);}}
+      if(p.kmode){/* onset key: kick band 40-120 Hz, fast envelope minus 1.6x the slow one (an adaptive threshold: sustain and leakage stay below it, only hits drive the gain) */o.kh=a(BQ('highpass',40,0.7));kt.n.keyT.connect(o.kh);o.kh.connect(o.kf);o.tap={src:kt.n.keyT,dst:o.kh};}else{kt.n.keyT.connect(o.kf);o.tap={src:kt.n.keyT,dst:o.kf};}o.kf.connect(o.rc);o.rc.connect(o.fl);o.rc.connect(o.sl);o.fl.connect(o.fg);o.sl.connect(o.sg);o.fg.connect(o.sens);o.sg.connect(o.sens);o.sens.connect(o.sh);o.sh.connect(o.dep);o.dep.connect(o.dk.gain);}}
   else if(s.type==='sat'){o.pre=a(G(1));o.ws=sh('sat');o.ws.oversample='2x';o.post=a(G(1));o.pre.connect(o.ws);o.ws.connect(o.post);o.in=o.pre;o.out=o.post;}
   else if(s.type==='gate'){o.in=a(G(1));o.vca=a(G(0));o.in.connect(o.vca);o.out=o.vca;o.rc=sh('abs');o.fl=a(BQ('lowpass',40,0.6));o.sens=a(G(1));o.sh=sh('gate');o.gg=a(G(1));o.in.connect(o.rc);o.rc.connect(o.fl);o.fl.connect(o.sens);o.sens.connect(o.sh);o.sh.connect(o.gg);o.gg.connect(o.vca.gain);}
   else{o.in=a(G(1));o.out=a(G(1));o.dry=a(G(1));o.d=a(ctx.createDelay(2));o.lp=a(BQ('lowpass',5000,0.7));o.fb=a(G(0));o.wet=a(G(0));o.in.connect(o.dry);o.dry.connect(o.out);o.in.connect(o.d);o.d.connect(o.lp);o.lp.connect(o.wet);o.wet.connect(o.out);o.lp.connect(o.fb);o.fb.connect(o.d);}
   return o;}
 function insApply(t,j){var s=t.ins&&t.ins[j],o=t.n&&t.n.insN&&t.n.insN[j];if(!s||!o||!o.all)return;var p=s.p,now=ctx.currentTime,ny=ctx.sampleRate/2,set=function(pr,v){if(offlineRender){pr.cancelScheduledValues(0);pr.setValueAtTime(v,0);}else pr.setTargetAtTime(v,now,0.02);};
   if(s.type==='eq'){set(o.hp.frequency,p.hp<=20.5?10:p.hp);set(o.lo.gain,p.lo);set(o.md.frequency,p.mf);set(o.md.gain,p.mid);set(o.hi.gain,p.hi);set(o.lp.frequency,p.lp>=19900?ny:Math.min(p.lp,ny));}
-  else if(s.type==='comp'){o.c.threshold.value=p.thr;o.c.ratio.value=p.ratio;o.c.knee.value=6;o.c.attack.value=p.att;o.c.release.value=p.rel;set(o.mk.gain,dbg(p.mk));if(o.dep){set(o.dep.gain,-(1-dbg(-p.amt)));set(o.sl.frequency,0.35/p.krel);}}
+  else if(s.type==='comp'){o.c.threshold.value=p.thr;o.c.ratio.value=p.ratio;o.c.knee.value=6;o.c.attack.value=p.att;o.c.release.value=p.rel;set(o.mk.gain,dbg(p.mk));if(o.dep){set(o.dep.gain,-(1-dbg(-p.amt)));set(o.sens.gain,3*clamp(isFinite(+p.kin)?+p.kin:1,0.25,40));if(p.kmode){set(o.kf.frequency,120);set(o.fg.gain,1);set(o.sg.gain,-1.6);set(o.sl.frequency,3);}set(o.sl.frequency,0.35/p.krel);}}
   else if(s.type==='sat'){set(o.pre.gain,dbg(p.drive)/4);set(o.post.gain,dbg(p.out));}
   else if(s.type==='gate'){var fl=dbg(p.floor);set(o.vca.gain,fl);set(o.gg.gain,1-fl);set(o.sens.gain,dbg(-p.thr));}
   else{set(o.d.delayTime,p.time);set(o.fb.gain,p.fb);set(o.wet.gain,p.mix);}}
@@ -3577,7 +3586,7 @@ function serialize(){
     amp:{model:ampModel,cab:cabCustom?bid(cabCustom):null,match:FX.match?FX.match.target:null,ref:matchRef},
     pads:pads.map(function(p){return {name:p.name,cls:p.cls,level:p.level,tune:p.tune,decay:p.decay,pan:p.pan,choke:p.choke,buf:bid(p.buf),vb:p.vb&&p.vb.length?p.vb.map(bid):null,cap:p.buf&&(p.buf._cap||p.buf._slc)?1:0};}),
     patterns:patterns.map(function(pt){return {name:pt.name,len:pt.len,drums:pt.drums.map(function(a){return a.map(function(x){return x?(typeof x==='number'?x:1):0;});}),notes:pt.notes,locks:pt.locks||{}};}),song:song,curPat:curPat,garage:garSave()};
-  data.mix={rAm:!!MIX.rAm,rBm:!!MIX.rBm,tgt:MIX.tgt,custom:MIX.custom,match:!!MIX.match};data.sections=secSave();data.shelf=shelfSave(bid);data.vmLib=VM.lib.slice();try{data.course=lnLoad();}catch(e){}
+  data.mix={rAm:!!MIX.rAm,rBm:!!MIX.rBm,tgt:MIX.tgt,custom:MIX.custom,match:!!MIX.match};data.sections=secSave();try{data.sm=smSave();}catch(e){}data.shelf=shelfSave(bid);data.vmLib=VM.lib.slice();try{data.course=lnLoad();}catch(e){}
   return {data:data,bufs:bufs};
 }
 /* convolvers need buffers at the context's sample rate; phones switch rate (speaker 48 kHz, Bluetooth 44.1/16 kHz) between sessions */
@@ -3589,7 +3598,7 @@ function loadProjectData(data,bufs){
   function gb(id){return id==null?null:(B[id]||null);}
   function dSlot(s){if(s&&s.stock){var st=stockSlot(s.stock);if(st)return st;}if(!s)return {name:'—',buf:null,root:261.63,det:false};var gbuf=gb(s.buf);if(gbuf&&s.cap)gbuf._cap=1;return {name:s.name,root:s.root,det:s.det,buf:gbuf};}
   project.name=data.name||'Untitled beat';try{if(data.vmLib)vmLibMerge(data.vmLib);}catch(e){}
-  mixLoad(data.mix);Object.keys(data.params||{}).forEach(function(k){if(P[k])setParam(k,data.params[k]);});
+  mixLoad(data.mix);try{smLoad(data.sm);}catch(e){}Object.keys(data.params||{}).forEach(function(k){if(P[k])setParam(k,data.params[k]);});
   fxOn=data.fxOn||{};var ord=(data.order||[]).filter(function(x){return FXDEF[x];});FXDEFORDER.forEach(function(x){if(ord.indexOf(x)<0)ord.push(x);});FXORDER.splice(0,FXORDER.length);ord.forEach(function(x){FXORDER.push(x);});
   setRotary(!!data.roFast);setSync(data.dsync||'1/8D');
   if(data.MX)data.MX.forEach(function(r,i){if(MX[i])r.forEach(function(v,j){MX[i][j]=v;});});$$('#mx button').forEach(paintCell);
@@ -4348,6 +4357,7 @@ function docWorker(){
     if(t==='pk'){b0=1+al*A;b1=-2*cw;b2=1-al*A;a0=1+al/A;a1=-2*cw;a2=1-al/A;}
     else if(t==='ls'){b0=A*((A+1)-(A-1)*cw+sA);b1=2*A*((A-1)-(A+1)*cw);b2=A*((A+1)-(A-1)*cw-sA);a0=(A+1)+(A-1)*cw+sA;a1=-2*((A-1)+(A+1)*cw);a2=(A+1)+(A-1)*cw-sA;}
     else if(t==='hs'){b0=A*((A+1)+(A-1)*cw+sA);b1=-2*A*((A-1)+(A+1)*cw);b2=A*((A+1)+(A-1)*cw-sA);a0=(A+1)-(A-1)*cw+sA;a1=2*((A-1)-(A+1)*cw);a2=(A+1)-(A-1)*cw-sA;}
+    else if(t==='hp'){b0=(1+cw)/2;b1=-(1+cw);b2=(1+cw)/2;a0=1+al;a1=-2*cw;a2=1-al;}
     else {b0=(1-cw)/2;b1=1-cw;b2=(1-cw)/2;a0=1+al;a1=-2*cw;a2=1-al;}
     return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];}
   /* ITU-R BS.1770-4 K-weighting (same pre-filter + RLB constants as the app's loudness()) */
@@ -4473,20 +4483,73 @@ function docWorker(){
         if(pts.length>1){var a=pts[pts.length-2],b=pts[pts.length-1],sl=(b[1]-a[1])/((b[0]-a[0])||1e-6);sl=Math.max(0.15,Math.min(1.2,sl));pdb=b[0]+(tgt-b[1])/sl;}else pdb+=tgt-lu;pdb=Math.max(-30,Math.min(30,pdb));}
       tp=tpeak([oL,oR]);best={lu:pts[pts.length-1][1],pdb:pdb};if(tp<=-1.1)break;ceil*=Math.pow(10,-(tp+1.15)/20);}
     var st=stCurve(segE(oL,oR,sr));prog(1,'Done');return {L:oL,R:oR,lu:best.lu,tp:tp,lra:lra(st),gr:gr,glue:glue,pre:best.pdb,luA:luA,luB:abR?integ(segE(oL.subarray(abR[0],abR[1]),oR.subarray(abR[0],abR[1]),sr)):null};}
-  var SRC=null;self.onmessage=function(e){var d=e.data;try{if(d.cmd==='load'){SRC={L:d.L,R:d.R,sr:d.sr};self.postMessage({t:'done',r:1});}else if(d.cmd==='analyse'){SRC={L:d.L,R:d.R,sr:d.sr};self.postMessage({t:'done',r:analyse(d.L,d.R,d.sr)});}else if(d.cmd==='master'){if(!SRC)throw new Error('no source');var r=master(new Float32Array(SRC.L),new Float32Array(SRC.R),SRC.sr,d.o);self.postMessage({t:'done',r:r},[r.L.buffer,r.R.buffer]);}}
+  /* ---- stem master: 4 stems (other = mix minus the rest, so they add back exactly), level + one character move each, then the master chain or a bypass ---- */
+  var ST=null,SMK=['vocals','drums','bass','other'];
+  function charStem(k,L,R,c,sr){var i,n=L.length,f;
+    if(k==='vocals'){[rbj('pk',3500,0.9,c*4,sr),rbj('hs',10000,0.707,c*3,sr)].forEach(function(f){bq(L,f,L);bq(R,f,R);});}
+    else if(k==='bass'){f=rbj('ls',80,0.707,c*4,sr);bq(L,f,L);bq(R,f,R);if(c<0){f=rbj('pk',800,1,-c*2,sr);bq(L,f,L);bq(R,f,R);}}
+    else if(k==='drums'){/* punch: transient shaper (fast minus slow envelope), at most ±6 dB on the attacks */
+      var af=1-Math.exp(-1/(0.001*sr)),rf=1-Math.exp(-1/(0.02*sr)),as=1-Math.exp(-1/(0.03*sr)),rs=1-Math.exp(-1/(0.15*sr)),ef=0,es=0;
+      for(i=0;i<n;i++){var x=Math.max(Math.abs(L[i]),Math.abs(R[i]));ef+=(x-ef)*(x>ef?af:rf);es+=(x-es)*(x>es?as:rs);var t=ef>es&&es>1e-6?Math.min(1,(ef-es)/es):0;if(t>0){var g=Math.pow(10,c*6*t/20);L[i]*=g;R[i]*=g;}}}
+    else{var w=1+c*0.4;for(i=0;i<n;i++){var m=(L[i]+R[i])*0.5,sd=(L[i]-R[i])*0.5*w;L[i]=m+sd;R[i]=m-sd;}f=rbj('pk',300,0.8,c*2,sr);bq(L,f,L);bq(R,f,R);}}
+  function kband(k,sr){var n=k[0].length,m=new Float32Array(n),i;for(i=0;i<n;i++)m[i]=(k[0][i]+k[1][i])*0.5;bq(m,rbj('hp',40,0.7,0,sr),m);bq(m,rbj('lp',120,0.7,0,sr),m);return m;}
+  /* kick hits: 5 ms frames of the 40-120 Hz band; onset strength = level now minus the level of the previous 300 ms (dB);
+     hit = local maximum above the local median (+-1 s) + 3 dB, kick-band level within 12 dB of the loud kicks, 100 ms apart */
+  /* per 5 ms frame: level (dB) and onset strength = level minus the mean level of the previous 300 ms */
+  function kOn(x,H,nf){var e=new Float64Array(nf),d=new Float64Array(nf),i,j,S=60,acc=0,lin=new Float64Array(nf);
+    for(j=0;j<nf;j++){var s=0,o=j*H;for(i=o;i<o+H;i++)s+=x[i]*x[i];e[j]=10*Math.log10(s/H+1e-12);lin[j]=Math.pow(10,e[j]/10);}
+    for(j=0;j<nf;j++){var prev=j>0?acc/Math.min(j,S):lin[0];d[j]=e[j]-10*Math.log10(prev+1e-12);acc+=lin[j];if(j>=S)acc-=lin[j-S];}return [e,d];}
+  function kMed(d,nf,B){var med=[];for(var b=0;b*B<nf;b++){var w=Array.prototype.slice.call(d,Math.max(0,b*B-150),Math.min(nf,b*B+250)).sort(function(a,c){return a-c;});med.push(w[w.length>>1]||0);}return med;}
+  function kHits(k,sr,bs,mx){var kb=bs?[new Float32Array(k[0]),new Float32Array(k[1])]:k;if(bs)for(var q=0;q<kb[0].length;q++){kb[0][q]+=bs[0][q];kb[1][q]+=bs[1][q];}var x=kband(kb,sr),xd=bs?kband(k,sr):null,H=Math.max(1,Math.round(0.005*sr)),nf=Math.floor(x.length/H),i,j,ed=kOn(x,H,nf),e=ed[0],d=ed[1];
+    /* the separation can leave part of a kick in the bass stem, so the kick band is read from drums + bass; each hit must also have
+       a broadband attack (above 1 kHz) in the drums stem, which a bass note does not have */
+    var A=k,n=A[0].length,hx=new Float32Array(n);for(i=0;i<n;i++)hx[i]=(A[0][i]+A[1][i])*0.5;bq(hx,rbj('hp',1000,0.7,0,sr),hx);var d2=kOn(hx,H,nf)[1],med2=kMed(d2,nf,100),ed0=xd?kOn(xd,H,nf):null,dd=ed0?ed0[1]:null,medd=dd?kMed(dd,nf,100):null;
+    var eg=e,srt=Array.prototype.slice.call(eg).sort(function(a,b){return a-b;}),gate=srt[Math.floor(srt.length*0.98)]-12,B=100,med=kMed(d,nf,B);
+    var hits=[],last=-1e9;for(j=1;j<nf-1;j++){if(d[j]<med[Math.floor(j/B)]+3||j-last<20)continue;var eh=-999;for(i=Math.max(0,j-3);i<=Math.min(nf-1,j+4);i++)if(eg[i]>eh)eh=eg[i];if(eh<gate)continue;var at=-99;for(i=Math.max(0,j-3);i<=Math.min(nf-1,j+2);i++)if(d2[i]>at)at=d2[i];if(at<med2[Math.floor(j/B)]+3)continue;if(dd){/* the drums stem's own kick band must rise too (a bass note alone does not) */var ad=-99;for(i=Math.max(0,j-3);i<=Math.min(nf-1,j+2);i++)if(dd[i]>ad)ad=dd[i];if(ad<medd[Math.floor(j/B)]+1.5)continue;}var mx=true;for(i=Math.max(0,j-4);i<=Math.min(nf-1,j+4);i++)if(d[i]>d[j]||(i<j&&d[i]===d[j]))mx=false;if(mx){hits.push(j*H);last=j;}}
+    return hits;}
+  /* gain-reduction pulses only at the hits: 2 ms attack, 50 ms hold, 80 ms release, depth amt dB */
+  function kGain(hits,n,sr,amt){var g=new Float32Array(n),i;for(i=0;i<n;i++)g[i]=1;var a=Math.round(0.002*sr),h=Math.round(0.05*sr),rl=0.08*sr,L=Math.round(0.6*sr);
+    hits.forEach(function(t){var s=Math.max(0,t-a),e2=Math.min(n,t+h+L);for(i=s;i<e2;i++){var db=i<t?-amt*(i-s+1)/(t-s+1):i<t+h?-amt:-amt*Math.exp(-(i-t-h)/rl);var v=Math.pow(10,db/20);if(v<g[i])g[i]=v;}});return g;}
+  /* the Studio sidechain in onset mode: kick band -> |x| -> fast (30 Hz) minus slow (3 Hz) -> sens; key gain so loud kicks reach full depth */
+  function kKin(k,sr){var m=kband(k,sr),n=m.length,i;for(i=0;i<n;i++)m[i]=Math.abs(m[i]);var a=bq(m,rbj('lp',30,0.5,0,sr)),b=bq(m,rbj('lp',3,0.5,0,sr));for(i=0;i<n;i++)m[i]=Math.max(0,a[i]-1.6*b[i]);return scKin(m);}
+  function scSum(k,sr,krel){var n=k[0].length,m=new Float32Array(n),i;for(i=0;i<n;i++)m[i]=(k[0][i]+k[1][i])*0.5;bq(m,rbj('lp',140,0.7,0,sr),m);for(i=0;i<n;i++)m[i]=Math.abs(m[i]);
+    var a=bq(m,rbj('lp',30,0.5,0,sr)),b=bq(m,rbj('lp',Math.min(sr/4,0.35/(krel||0.15)),0.5,0,sr));for(i=0;i<n;i++)m[i]=0.8*a[i]+0.45*b[i];return m;}
+  /* key gain so the loud drum hits (90th percentile of the envelope) drive the follower to full depth; the Studio insert gets the same value */
+  function scKin(e){var n=e.length,st=Math.max(1,Math.floor(n/20000)),v=[];for(var i=0;i<n;i+=st)v.push(e[i]);v.sort(function(x,y){return x-y;});var p=v[Math.floor(v.length*0.9)]||0;return p>1e-6?clamp1(1/(3*p),0.25,40):1;}
+  function clamp1(x,a,b){return x<a?a:x>b?b:x;}
+  function scGain(e,kin,amt){var d=1-Math.pow(10,-amt/20),s3=3*kin,t3=Math.tanh(3),n=e.length,g=new Float32Array(n);for(var i=0;i<n;i++){var x=Math.min(1,e[i]*s3);g[i]=1-d*(x>0?Math.tanh(3*x)/t3:0);}return g;}
+  function smix(o){var n=SRC.L.length,L=new Float64Array(n),R=new Float64Array(n),i,j,dk=null;
+    if(o.duck){prog(0.02,'Finding the kick drum hits');var hs=kHits(ST.drums,SRC.sr,ST.bass,[SRC.L,SRC.R]);dk=kGain(hs,n,SRC.sr,o.amt||5);self.__hits=hs.length;self.__hitT=hs.slice(0,400);}
+    for(j=0;j<4;j++){var s=ST[SMK[j]],g=Math.pow(10,(o.sg[j]||0)/20),a=s[0],b=s[1],c=o.sc[j]||0;prog(0.02+j*0.01,'Mixing the stems');
+      if(Math.abs(c)>=0.01){a=new Float32Array(a);b=new Float32Array(b);charStem(SMK[j],a,b,c,SRC.sr);}
+      if(dk&&SMK[j]==='bass')for(i=0;i<n;i++){var gg=g*dk[i];L[i]+=a[i]*gg;R[i]+=b[i]*gg;}
+      else if(g===1)for(i=0;i<n;i++){L[i]+=a[i];R[i]+=b[i];}else for(i=0;i<n;i++){L[i]+=a[i]*g;R[i]+=b[i]*g;}}
+    return [new Float32Array(L),new Float32Array(R)];}
+  function abLu(L,R,sr,ab){if(!ab)return null;var a=Math.max(0,Math.round(ab[0]*sr)),b=Math.min(L.length,Math.round(ab[1]*sr));if(b-a<sr)return null;return integ(segE(L.subarray(a,b),R.subarray(a,b),sr));}
+  function stload(st){var n=SRC.L.length,o0=new Float32Array(n),o1=new Float32Array(n),v=st.vocals,d=st.drums,b=st.bass,i,lu={};
+    for(i=0;i<n;i++){o0[i]=SRC.L[i]-(v[0][i]+d[0][i]+b[0][i]);o1[i]=SRC.R[i]-(v[1][i]+d[1][i]+b[1][i]);}ST={vocals:v,drums:d,bass:b,other:[o0,o1]};
+    SMK.forEach(function(k,j){prog(0.2+j*0.2,'Measuring '+k);lu[k]=integ(segE(ST[k][0],ST[k][1],SRC.sr));});
+    return {lu:lu,mix:integ(segE(SRC.L,SRC.R,SRC.sr)),kin:kKin(ST.drums,SRC.sr),other:[o0.slice(),o1.slice()]};}
+  function smaster(o){if(!ST)throw new Error('no stems');var mx=smix(o),sr=SRC.sr,r;
+    if(o.bypass){prog(0.6,'Measuring');r={L:mx[0],R:mx[1],lu:integ(segE(mx[0],mx[1],sr)),tp:tpeak([mx[0],mx[1]]),lra:lra(stCurve(segE(mx[0],mx[1],sr))),gr:{avg:0,max:0},glue:0,pre:0,luB:abLu(mx[0],mx[1],sr,o.ab)};prog(1,'Done');}
+    else r=master(mx[0],mx[1],sr,o);
+    r.luA=abLu(SRC.L,SRC.R,sr,o.ab);r.hits=o.duck?self.__hits:0;r.hitT=o.duck?self.__hitT:null;return r;}
+  var SRC=null;self.onmessage=function(e){var d=e.data;try{if(d.cmd==='stload'){if(!SRC)throw new Error('no source');var q=stload(d.st);self.postMessage({t:'done',r:q},[q.other[0].buffer,q.other[1].buffer]);}else if(d.cmd==='sbass'){/* Studio: the bass stem with the same onset-driven duck printed in */if(!ST)throw new Error('no stems');var hs2=kHits(ST.drums,SRC.sr,ST.bass,[SRC.L,SRC.R]),g2=kGain(hs2,SRC.L.length,SRC.sr,d.amt||6),bL=new Float32Array(ST.bass[0]),bR=new Float32Array(ST.bass[1]);for(var z=0;z<bL.length;z++){bL[z]*=g2[z];bR[z]*=g2[z];}self.postMessage({t:'done',r:{L:bL,R:bR,hits:hs2.length}},[bL.buffer,bR.buffer]);}else if(d.cmd==='smaster'){var r2=smaster(d.o);self.postMessage({t:'done',r:r2},[r2.L.buffer,r2.R.buffer]);}else if(d.cmd==='load'){SRC={L:d.L,R:d.R,sr:d.sr};ST=null;self.postMessage({t:'done',r:1});}else if(d.cmd==='analyse'){SRC={L:d.L,R:d.R,sr:d.sr};ST=null;self.postMessage({t:'done',r:analyse(d.L,d.R,d.sr)});}else if(d.cmd==='master'){if(!SRC)throw new Error('no source');var r=master(new Float32Array(SRC.L),new Float32Array(SRC.R),SRC.sr,d.o);self.postMessage({t:'done',r:r},[r.L.buffer,r.R.buffer]);}}
     catch(err){self.postMessage({t:'err',msg:String((err&&err.message)||err)});}};
 }
+var DOCTG=[[-16,'−16 Gentle'],[-14,'−14 Streaming'],[-11,'−11 Loud'],[-9,'−9 Very loud']];
 var DOC={view:false,w:null,res:null,L:null,R:null,sr:0,name:'',mast:null,ab:null,tgt:-14,width:false,match:true,side:'B',busy:false,rej:null};
 function docCall(msg,tr,onP){return new Promise(function(res,rej){if(!DOC.w){var u=URL.createObjectURL(new Blob(['('+docWorker.toString()+')();'],{type:'application/javascript'}));DOC.w=new Worker(u);}
   var w=DOC.w;DOC.rej=rej;w.onmessage=function(e){var d=e.data;if(d.t==='prog'){if(onP)onP(d.f,d.msg);}else{DOC.rej=null;if(d.t==='err')rej(new Error(d.msg));else res(d.r);}};
   w.onerror=function(e){DOC.rej=null;rej(new Error(e.message||'worker error'));};w.postMessage(msg,tr||[]);});}
-function docCancel(){if(DOC.w){DOC.w.terminate();DOC.w=null;}if(DOC.rej){var r=DOC.rej;DOC.rej=null;r(new Error('cancel'));}}
+function docCancel(){DOC.tok=(DOC.tok||0)+1;if(DOC.w){DOC.w.terminate();DOC.w=null;}if(DOC.rej){var r=DOC.rej;DOC.rej=null;r(new Error('cancel'));}}
 function docBusy(on,msg){DOC.busy=on;$('#docProg').hidden=!on;$('#docSrc').classList.toggle('dis',on);if(msg!=null)$('#docProgT').textContent=msg;if(!on)$('#docProgB').style.width='0%';}
 function docP(f,m){$('#docProgB').style.width=Math.round(f*100)+'%';if(m)$('#docProgT').textContent=m+'… '+Math.round(f*100)+'%';}
 function docT(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
 function docCopy(L,R){return new Promise(function(ok){var n=L.length,a=new Float32Array(n),b=new Float32Array(n),i=0;(function step(){var e=Math.min(n,i+524288);a.set(L.subarray(i,e),i);b.set(R.subarray(i,e),i);i=e;if(i<n)setTimeout(step,0);else ok([a,b]);})();});}
-function docStart(L,R,sr,name){docStop();if(DOC.w){DOC.w.terminate();DOC.w=null;}DOC.L=L;DOC.R=R;DOC.sr=sr;DOC.name=name;DOC.mast=null;DOC.bA=DOC.bB=null;var t0=performance.now();docBusy(true,'Preparing…');
-  return docCopy(L,R).then(function(c){return docCall({cmd:'analyse',L:c[0],R:c[1],sr:sr},[c[0].buffer,c[1].buffer],docP);}).then(function(r){r.ms=Math.round(performance.now()-t0);r.name=name;DOC.res=r;docBusy(false);docRender();})
+function docStart(L,R,sr,name){docStop();if(DOC.w){DOC.w.terminate();DOC.w=null;}DOC.L=L;DOC.R=R;DOC.sr=sr;DOC.name=name;DOC.mast=null;DOC.res=null;DOC.bA=DOC.bB=null;var t0=performance.now();docBusy(true,'Preparing…');
+  var tok=DOC.tok;/* a Cancel during the copy must stop here too */
+  return docCopy(L,R).then(function(c){if(tok!==DOC.tok)throw new Error('cancel');return docCall({cmd:'analyse',L:c[0],R:c[1],sr:sr},[c[0].buffer,c[1].buffer],docP);}).then(function(r){r.ms=Math.round(performance.now()-t0);r.name=name;DOC.res=r;docBusy(false);docRender();})
     .catch(function(e){docBusy(false);if(e.message!=='cancel'){console.error(e);toast('Song Doctor could not analyse this audio.');}else toast('Analysis cancelled.');});}
 /* the file's own sample rate (WAV/FLAC/Ogg/MP3/M4A headers), so decoding, analysis and the mastered WAV stay at 44.1/48 kHz instead of the device rate; 0 = unknown */
 function docSrcRate(ab){try{var b=new Uint8Array(ab),n=b.length,i,s=function(o,t){for(var k=0;k<t.length;k++)if(b[o+k]!==t.charCodeAt(k))return false;return true;},ok=function(r){return r>=8000&&r<=192000?r:0;},u32=function(o){return (b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0;};
@@ -4496,9 +4559,9 @@ function docSrcRate(ab){try{var b=new Uint8Array(ab),n=b.length,i,s=function(o,t
   if(s(4,'ftyp')){for(i=0;i+40<n;i++)if(b[i]===109&&s(i,'mp4a'))return ok(b[i+28]<<8|b[i+29]);return 0;}
   var p=s(0,'ID3')?10+((b[6]&127)<<21|(b[7]&127)<<14|(b[8]&127)<<7|(b[9]&127))+(b[5]&16?10:0):0;
   for(i=p;i<Math.min(n-4,p+65536);i++){if(b[i]===255&&(b[i+1]&224)===224){var v=b[i+1]>>3&3,l=b[i+1]>>1&3,si=b[i+2]>>2&3,bi=b[i+2]>>4;if(v!==1&&l!==0&&si!==3&&bi!==0&&bi!==15){var base=[44100,48000,32000][si];return v===3?base:v===2?base/2:base/4;}}}}catch(e){}return 0;}
-function docImport(file){if(!file||DOC.busy)return;docBusy(true,'Opening '+file.name+'…');DOC.t0=performance.now();
+function docImport(file){if(!file||DOC.busy)return Promise.resolve();docBusy(true,'Opening '+file.name+'…');DOC.t0=performance.now();var tok=DOC.tok=(DOC.tok||0)+1;
   var OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-  file.arrayBuffer().then(function(ab){var sr0=docSrcRate(ab),oc=new OAC(2,1,sr0||(ctx?ctx.sampleRate:48000));DOC.srcSr=sr0;return new Promise(function(ok,no){oc.decodeAudioData(ab,ok,no);});}).then(function(buf){
+  return file.arrayBuffer().then(function(ab){var sr0=docSrcRate(ab),oc=new OAC(2,1,sr0||(ctx?ctx.sampleRate:48000));DOC.srcSr=sr0;return new Promise(function(ok,no){oc.decodeAudioData(ab,ok,no);});}).then(function(buf){if(tok!==DOC.tok)return;/* cancelled while decoding */
     if(buf.duration<4){docBusy(false);toast('That file is very short: Song Doctor needs at least a few seconds of music.');return;}
     if(buf.duration>900){docBusy(false);toast('Songs up to 15 minutes, please.');return;}
     var L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;DOC.decMs=Math.round(performance.now()-DOC.t0);docBusy(false);return docStart(L,R,buf.sampleRate,file.name.replace(/\.[a-z0-9]+$/i,''));})
@@ -4577,19 +4640,21 @@ function docRender(){var r=DOC.res,o=$('#docOut');if(!r){o.innerHTML='';return;}
     '<details class="dpro"><summary>Pro numbers</summary>Integrated '+dec(r.lufs,1)+' LUFS (BS.1770-4, gated) · true peak '+dec(r.tp,1)+' dBTP (4x) · sample peak '+dec(r.peak,1)+' dBFS · LRA '+dec(r.lra,1)+' LU · max short-term '+dec(r.stMax,1)+' · max momentary '+dec(r.momMax,1)+' · PLR '+dec(r.tp-r.lufs,1)+' dB'+(r.clip?' · '+r.clip+' clipped samples':'')+'</details></div>';
   h+='<div class="card"><span class="kicker">Key, tempo, chords (approximate)</span><p class="note">Key: <b>'+kn+'</b>'+kconf+' · Tempo: <b>'+tempo+'</b></p><p class="note">Opening chords: '+prog8.slice(0,8).join(' → ')+'<br>Most used: '+(top.map(docChord).join(', ')||'unclear')+'</p></div>';
   h+='<div class="card" id="docMaster"><span class="kicker">Auto-master</span><p class="note">Gentle tone shaping toward the reference (max ±3 dB), glue compression and a true-peak limiter at −1 dBTP. The A/B is loudness-matched, so you judge the tone, not the volume.</p>'+
-    '<div class="seg" id="docTgt" role="group" aria-label="Loudness target">'+[[-14,'−14 Streaming'],[-11,'−11 Loud'],[-9,'−9 Very loud']].map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+
+    '<div class="seg" id="docTgt" role="group" aria-label="Loudness target">'+DOCTG.map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+
     '<label class="chk"><span>Wider stereo (+20% sides above 300 Hz)</span><input type="checkbox" id="docWide"'+(DOC.width?' checked':'')+'></label>'+
     '<button class="btn primary" id="docMas">Master it</button><div id="docAB"></div></div>';
   o.innerHTML=h;docDrawArc();docDrawBal();
   $$('#docTgt button').forEach(function(b){b.addEventListener('click',function(){DOC.tgt=+b.getAttribute('data-tg');$$('#docTgt button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});});});
-  $('#docWide').addEventListener('change',function(e){DOC.width=e.target.checked;});$('#docMas').addEventListener('click',docMaster);if(DOC.mast)docABui();}
+  $('#docWide').addEventListener('change',function(e){DOC.width=e.target.checked;});$('#docMas').addEventListener('click',docMaster);if(DOC.mast)docABui();smRender();}
 function docEsc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function docMaster(){var r=DOC.res;if(!r||DOC.busy)return;docStop();var g=r.bands.map(function(b){return Math.round(clamp(-b.dev*0.6,-3,b.id==='sub'||b.id==='lowmid'?1.5:3)*10)/10;}),btn=$('#docMas'),t0=performance.now();
-  var o={target:DOC.tgt,width:DOC.width,monoBass:r.lowSide>-12,g:g},ldS=r.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0];if(ldS)o.ab=[ldS.t0,ldS.t1];docBusy(true,'Mastering…');btn.disabled=true;
+/* master-chain settings from the analysis (shared by the quick master and the stem master) */
+function docOpts(){var r=DOC.res,g=r.bands.map(function(b){return Math.round(clamp(-b.dev*0.6,-3,b.id==='sub'||b.id==='lowmid'?1.5:3)*10)/10;});
+  var o={target:DOC.tgt,width:DOC.width,monoBass:r.lowSide>-12,g:g},ldS=r.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0];if(ldS)o.ab=[ldS.t0,ldS.t1];return o;}
+function docMaster(){var r=DOC.res;if(!r||DOC.busy)return;docStop();var btn=$('#docMas'),t0=performance.now(),o=docOpts();docBusy(true,'Mastering…');btn.disabled=true;
   (DOC.w?Promise.resolve():docCopy(DOC.L,DOC.R).then(function(c){return docCall({cmd:'load',L:c[0],R:c[1],sr:DOC.sr},[c[0].buffer,c[1].buffer]);})).then(function(){return docCall({cmd:'master',o:o},[],function(f,m){docP(f,m);btn.textContent=m+'… '+Math.round(f*100)+'%';});}).then(function(m){m.o=o;m.ms=Math.round(performance.now()-t0);DOC.mast=m;DOC.bB=null;docABui();})
-  .catch(function(e){if(e.message!=='cancel'){console.error(e);toast('Mastering failed.');}}).then(function(){docBusy(false);btn.disabled=false;btn.textContent='Master again';});}
-function docABui(){var m=DOC.mast,el=$('#docAB');if(!m||!el)return;var g=m.o.g,nm=['sub','bass','low mids','mids','presence','air'],eq=g.map(function(v,i){return Math.abs(v)>=0.3?nm[i]+' '+(v>0?'+':'')+dec(v,1):'';}).filter(Boolean).join(', ')||'none needed';
-  el.innerHTML='<p class="note dok">Mastered: <b>'+dec(m.lu,1)+' LUFS</b> · true peak <b>'+dec(m.tp,1)+' dBTP</b> · LRA '+dec(m.lra,1)+' LU</p>'+
+  .catch(function(e){if(e.message!=='cancel'){console.error(e);toast('Mastering failed.');}}).then(function(){docBusy(false);btn.disabled=false;btn.textContent=SM.sig&&SM.sig===smSig()?'Quick master again (no split)':'Master again';});}
+function docABui(){var m=DOC.mast,el=$(m&&m.o.stems?'#smAB':'#docAB'),other=$(m&&m.o.stems?'#docAB':'#smAB');if(!m||!el)return;if(other)other.innerHTML='';var g=m.o.g,nm=['sub','bass','low mids','mids','presence','air'],eq=g.map(function(v,i){return Math.abs(v)>=0.3?nm[i]+' '+(v>0?'+':'')+dec(v,1):'';}).filter(Boolean).join(', ')||'none needed';
+  el.innerHTML='<p class="note dok">'+(m.o.bypass?'Stems summed, master chain bypassed: ':'Mastered: ')+'<b>'+dec(m.lu,1)+' LUFS</b> · true peak <b>'+dec(m.tp,1)+' dBTP</b> · LRA '+dec(m.lra,1)+' LU</p>'+
     '<details class="dpro"><summary>Pro numbers</summary>EQ: '+eq+' dB · glue −'+dec(m.glue,1)+' dB avg · limiter −'+dec(m.gr.avg,1)+' dB avg / −'+dec(m.gr.max,1)+' max · gain '+(m.pre>0?'+':'')+dec(m.pre,1)+' dB'+(m.o.monoBass?' · bass below 110 Hz made mono':'')+(m.o.width?' · sides +20%':'')+' · '+dec(m.ms/1000,1)+' s</details>'+
     '<div class="row" style="gap:8px"><button class="btn" id="docPlay" style="flex:1">'+(DOC.ab?'■ Stop':'▶ Play the loudest part')+'</button></div>'+
     '<div class="seg" id="docSide" role="group" aria-label="A/B"><button data-ab="A" aria-pressed="'+(DOC.side==='A')+'">A · Original</button><button data-ab="B" aria-pressed="'+(DOC.side==='B')+'">B · Mastered</button></div>'+
@@ -4600,19 +4665,161 @@ function docABui(){var m=DOC.mast,el=$('#docAB');if(!m||!el)return;var g=m.o.g,n
   $('#docExp').addEventListener('click',function(){saveWav(encodeWav([DOC.mast.L,DOC.mast.R],DOC.sr),'ecou-'+safeName(DOC.name)+'-master'+Math.abs(DOC.mast.o.target));});}
 function docGain(){var a=DOC.ab;if(!a)return;var M_=DOC.mast,lo=M_.luA!=null?M_.luA:DOC.res.lufs,lm=M_.luB!=null?M_.luB:M_.lu,gA=1,gB=1;if(DOC.match){gA=Math.min(1,dbg(lm-lo));gB=Math.min(1,dbg(lo-lm));}var t=ctx.currentTime;
   a.gA.gain.setTargetAtTime(DOC.side==='A'?gA:0,t,0.015);a.gB.gain.setTargetAtTime(DOC.side==='B'?gB:0,t,0.015);}
-function docPlay(){if(DOC.ab){docStop();return;}if(!DOC.mast||!ensureAudio())return;transportStop();var c=ctx,mk=function(L,R){var b=c.createBuffer(2,L.length,DOC.sr);b.copyToChannel(L,0);b.copyToChannel(R,1);return b;};
-  DOC.bA=DOC.bA||mk(DOC.L,DOC.R);DOC.bB=DOC.bB||mk(DOC.mast.L,DOC.mast.R);var r=DOC.res,ld=r.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0],from=ld?ld.t0:0;
+function docPlay(){if(DOC.ab){docStop();return;}if(!DOC.mast||!ensureAudio()||DOC.abPrep)return;transportStop();var M_=DOC.mast;
+  if(DOC.bA&&DOC.bB){docPlayGo();return;}DOC.abPrep=true;var p=$('#docPlay');if(p)p.textContent='Preparing…';
+  /* 5-minute songs: the A/B buffers are filled in slices so no UI task is long */
+  (DOC.bA?Promise.resolve(DOC.bA):abufFrom([DOC.L,DOC.R],DOC.sr)).then(function(a){DOC.bA=a;return DOC.bB||abufFrom([M_.L,M_.R],DOC.sr);}).then(function(b){DOC.abPrep=false;if(DOC.mast!==M_)return;DOC.bB=b;docPlayGo();},function(){DOC.abPrep=false;});}
+function docPlayGo(){var c=ctx;var r=DOC.res,ld=r.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0],from=ld?ld.t0:0;
   var sA=c.createBufferSource(),sB=c.createBufferSource(),gA=c.createGain(),gB=c.createGain();gA.gain.value=0;gB.gain.value=0;sA.buffer=DOC.bA;sB.buffer=DOC.bB;sA.connect(gA);sB.connect(gB);gA.connect(c.destination);gB.connect(c.destination);
   var t=c.currentTime+0.05;sA.start(t,from);sB.start(t,from);DOC.ab={sA:sA,sB:sB,gA:gA,gB:gB};sA.onended=function(){if(DOC.ab&&DOC.ab.sA===sA)docStop();};docGain();var p=$('#docPlay');if(p)p.textContent='■ Stop';}
 function docStop(){var a=DOC.ab;DOC.ab=null;if(a){try{a.sA.stop();a.sB.stop();}catch(e){}try{a.gA.disconnect();a.gB.disconnect();}catch(e){}}var p=$('#docPlay');if(p)p.textContent='▶ Play the loudest part';}
 function docShow(on){DOC.view=!!on;document.body.classList.toggle('doc-on',DOC.view);if(!on)docStop();if(on&&DOC.res)setTimeout(function(){docDrawArc();docDrawBal();},30);}
-function initDoctor(){$('#docFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];e.target.value='';docImport(f);});
+function initDoctor(){$('#docFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];e.target.value='';smOpen(f);});
   $('#docProj').addEventListener('click',docProject);$('#docCancel').addEventListener('click',function(){docCancel();docBusy(false);if(seq.bounce&&!stemsRunning){}});
   $('#docOpen').addEventListener('click',function(){subGo('doctor');});var tk=$('#takeDoc');if(tk)tk.addEventListener('click',function(){if(!lastTake)return;var bytes=lastTake.bytes,nm=lastTake.name;closeOverlay('take');subGo('doctor');docImport(new File([bytes],nm+'.wav',{type:'audio/wav'}));});
   window.addEventListener('resize',function(){if(DOC.view&&DOC.res){docDrawArc();docDrawBal();}});}
 initDoctor();try{initMix();}catch(e){errLog.push('mix: '+e.message);}
 
 /* ---------- UNDO / REDO ---------- */
+/* ---------- Master a song: one flow from Home quick-start, Share and Song Doctor "Import a song".
+   Song Doctor analysis -> automatic 4-stem split (Spleeter, existing splitter) -> beginner stem console -> stem master + loudness-matched A/B.
+   "Other" is the mix minus vocals, drums and bass at the source rate, so at neutral settings the stems add back to the original exactly. ---------- */
+var SMK=['vocals','drums','bass','other'],SMN={vocals:'Vocals',drums:'Drums',bass:'Bass',other:'Other'};
+var SMC={vocals:['Presence / air','duller','brighter'],drums:['Punch','softer','punchier'],bass:['Weight','tighter','heavier'],other:['Width / warmth','narrower','wider, warmer']};
+/* typical stem loudness against the full mix (LU), used only for the plain-language advice */
+var SMREF={vocals:-4,drums:-5,bass:-7,other:-4};
+/* an AudioBuffer filled in slices (no long UI task even for 5-minute songs at 4x CPU throttle) */
+function abufFrom(chs,sr){return new Promise(function(ok,no){try{var n=chs[0].length,b=ctx.createBuffer(chs.length,Math.max(1,n),sr),c=0,i=0,S=1<<18;}catch(e){no(e);return;}
+  (function step(){var t0=performance.now();do{var e=Math.min(n,i+S);b.copyToChannel(chs[c].subarray(i,e),c,i);i=e;if(i>=n){i=0;c++;}}while(c<chs.length&&performance.now()-t0<12);if(c<chs.length)setTimeout(step,0);else ok(b);})();});}
+/* copy two channels into new arrays of length n (padded or trimmed), in slices */
+function smCopyN(a,b,n){return new Promise(function(ok){var x=new Float32Array(n),y=new Float32Array(n),m=Math.min(n,a.length),i=0,S=1<<18;(function step(){var t0=performance.now();do{var e=Math.min(m,i+S);x.set(a.subarray(i,e),i);y.set(b.subarray(i,e),i);i=e;}while(i<m&&performance.now()-t0<12);if(i<m)setTimeout(step,0);else ok([x,y]);})();});}
+/* resample to 44.1 kHz stereo in 20 s pieces (50 ms overlap each side): one big OfflineAudioContext hands back a 100 MB buffer in one long main-thread task */
+function smRes44(buf){var sr=buf.sampleRate,n=buf.length,c0=buf.getChannelData(0),c1=buf.numberOfChannels>1?buf.getChannelData(1):c0;if(sr===44100)return docCopy(c0,c1);
+  var r=44100/sr,N=Math.ceil(n*r),L=new Float32Array(N),R=new Float32Array(N),C=Math.round(20*sr),P=Math.round(0.05*sr),k=0;
+  return new Promise(function(ok,no){(function next(){var a=k*C;if(a>=n){ok([L,R]);return;}var s0=Math.max(0,a-P),e0=Math.min(n,a+C+P);
+    abufFrom([c0.subarray(s0,e0),c1.subarray(s0,e0)],sr).then(function(b){var oc=new OfflineAudioContext(2,Math.max(1,Math.round((e0-s0)*r)),44100),s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();return oc.startRendering();})
+      .then(function(o){var off=Math.round((a-s0)*r),o0=Math.round(a*r),cnt=Math.min(N-o0,Math.round(Math.min(C,n-a)*r),o.length-off);L.set(o.getChannelData(0).subarray(off,off+cnt),o0);R.set(o.getChannelData(1).subarray(off,off+cnt),o0);k++;setTimeout(next,0);},no);})();});}
+/* waveform peaks for the Studio clips, computed in slices before the clips are drawn (peaksOf would do a 5-minute stem in one task) */
+function smPeaks(b){if(peakCache.get(b))return Promise.resolve();return new Promise(function(ok){var n=Math.ceil(b.length/256),mx=new Float32Array(n),c0=b.getChannelData(0),c1=b.numberOfChannels>1?b.getChannelData(1):c0,i=0;
+  (function step(){var t0=performance.now();do{var m=0;for(var j=i*256,e=Math.min(b.length,j+256);j<e;j++){var a=c0[j]<0?-c0[j]:c0[j];if(a>m)m=a;a=c1[j]<0?-c1[j]:c1[j];if(a>m)m=a;}mx[i++]=m;}while(i<n&&(i&1023||performance.now()-t0<12));if(i<n)setTimeout(step,0);else{peakCache.set(b,mx);ok();}})();});}
+/* duck hidden until it passes G5 on real splits (2026-12-02) */
+var SM_DUCK_UI=false;
+var SM={kin:1,st:null,lu:null,mixLu:null,set:null,sig:'',busy:false,state:'',room:true,play:null,duck:false,saved:null};
+function smDef(){return {g:[0,0,0,0],c:[0,0,0,0],bypass:false};}
+function smSig(){return DOC.L?DOC.name+'|'+DOC.L.length+'|'+DOC.sr:'';}
+function smStoreAll(){try{return JSON.parse(localStorage.getItem('ecou-sm')||'{}')||{};}catch(e){return {};}}
+function smNorm(d){var o=smDef();if(!d)return o;for(var j=0;j<4;j++){o.g[j]=clamp(+(d.g&&d.g[j])||0,-6,6);o.c[j]=clamp(+(d.c&&d.c[j])||0,-1,1);}o.bypass=!!d.bypass;return o;}
+function smStore(){if(!SM.sig||!SM.set)return;try{var all=smStoreAll();all[SM.sig]={g:SM.set.g,c:SM.set.c,bypass:SM.set.bypass,t:Date.now()};Object.keys(all).sort(function(a,b){return all[b].t-all[a].t;}).slice(20).forEach(function(k){delete all[k];});localStorage.setItem('ecou-sm',JSON.stringify(all));}catch(e){}SM.saved={sig:SM.sig,g:SM.set.g.slice(),c:SM.set.c.slice(),bypass:SM.set.bypass};}
+function smRestore(){var a=smStoreAll()[SM.sig];if(a)return smNorm(a);if(SM.saved&&SM.saved.sig===SM.sig)return smNorm(SM.saved);return smDef();}
+/* project file: the stem settings of the last song travel with the project */
+function smSave(){return SM.saved?{sig:SM.saved.sig,g:SM.saved.g,c:SM.saved.c,bypass:SM.saved.bypass}:null;}
+function smLoad(d){if(!d||typeof d.sig!=='string')return;var n=smNorm(d);SM.saved={sig:d.sig,g:n.g,c:n.c,bypass:n.bypass};try{var all=smStoreAll();if(!all[d.sig]){all[d.sig]={g:n.g,c:n.c,bypass:n.bypass,t:Date.now()};localStorage.setItem('ecou-sm',JSON.stringify(all));}}catch(e){}}
+function smPick(){var f=$('#smFile');if(f)f.click();}
+/* the one entry for all three buttons */
+function smOpen(file){if(!file)return Promise.resolve();if(DOC.busy||TRX.busy||SM.busy){toast('Busy: wait for the current job or cancel it.');return Promise.resolve();}
+  subGo('doctor');smStopP();SM.st=null;SM.lu=null;SM.state='';SM.sig='';var c=$('#smCard');if(c)c.remove();
+  return docImport(file).then(function(){if(!DOC.res)return;SM.sig=smSig();SM.set=smRestore();smRender();return smSplit();});}
+/* a question inside the splitter overlay; resolves true/false */
+function smAsk(title,html,yes,no){return new Promise(function(res){var box=$('#trxOvSec');$('#trxOvRun').hidden=true;box.hidden=false;$('#trxOvT').textContent=title;
+  box.innerHTML='<p class="note" style="margin:0">'+html+'</p><div class="btns"><button class="btn" id="smAskNo">'+no+'</button><button class="btn primary" id="smAskGo">'+yes+'</button></div>';
+  $('#smAskNo').addEventListener('click',function(){box.hidden=true;res(false);});$('#smAskGo').addEventListener('click',function(){box.hidden=true;$('#trxOvRun').hidden=false;res(true);});});}
+/* room + memory + storage checks BEFORE the split, so a finished split is never thrown away */
+function smChecks(){var dur=DOC.L.length/DOC.sr;SM.room=MAXAUD-audioCount()>=SMK.length;
+  if(dur>420){SM.state='long';return Promise.resolve(false);}
+  var need=dur*44100*2*4*8+250e6,have=(navigator.deviceMemory||4)*1e9*0.35;
+  var st=stemsCached().then(function(ok){if(ok||!navigator.storage||!navigator.storage.estimate)return true;return navigator.storage.estimate().then(function(e){return !e.quota||e.quota-(e.usage||0)>(STEMS_MB+20)*1e6;}).catch(function(){return true;});});
+  var net=stemsCached().then(function(ok){if(ok)return true;return fetch(new URL('vendor/stems/manifest.json',document.baseURI).href,{cache:'no-store'}).then(function(r){return r.ok;}).catch(function(){return false;});});
+  return net.then(function(on){if(!on){SM.state='offline';return 'off';}return st;}).then(function(space){if(space==='off')return 'off';
+    if(!space)return smAsk('Not enough storage','The stem splitter needs about '+STEMS_MB+' MB of free space on this phone, and there is less. Free some space, or use Quick master (no split).','Try anyway','Quick master only');
+    if(need>have)return smAsk('Long song for this phone','Splitting '+docT(dur)+' needs about '+Math.round(need/1e6)+' MB of memory and this phone may run out. Quick master (no split) is safe; you can also trim the song first.','Split anyway','Quick master only');
+    return true;}).then(function(go){if(go==='off')return false;if(!go)SM.state='skip';return go;});}
+function smSplit(){if(!DOC.res||!ensureAudio())return Promise.resolve();TRX.busy=true;TRX.cancel=false;SM.busy=true;trxOv(true,DOC.name);$('#trxOvT').textContent='Splitting into 4 stems';trxStep('Checking room and memory…',0.01);
+  var done=function(st){TRX.busy=false;SM.busy=false;trxOv(false);if(st)SM.state=st;smRender();};
+  return smChecks().then(function(go){if(!go){done();return;}
+    return abufFrom([DOC.L,DOC.R],DOC.sr).then(function(b){if(TRX.cancel)throw new Error('cancel');return stemsSplit(b);}).then(function(st){if(TRX.cancel)throw new Error('cancel');trxStep('Lining the stems up with the original…',0.7);return smAlign(st);})
+      .then(function(st3){if(TRX.cancel)throw new Error('cancel');SM.st=st3;trxStep('Measuring each stem…',0.85);return smEnsure(true);})
+      .then(function(r){if(TRX.cancel)throw new Error('cancel');SM.st.other=r.other;SM.lu=r.lu;SM.mixLu=r.mix;SM.kin=r.kin||1;done('ok');});})
+  .catch(function(e){var m=(e&&e.message)||'';SM.st=null;if(m!=='cancel'&&!/download|manifest|fetch|Network|demucs/i.test(m)&&m!=='mem')console.warn(e);
+    done(m==='cancel'?(SM.state==='offline'?'offline':'cancel'):m==='mem'?'mem':/download|manifest|fetch|Network|demucs/i.test(m)?'offline':'fail');});}
+/* stems come back at 44.1 kHz: resample to the source rate and trim to the original length */
+function smAlign(st){var n=DOC.L.length,sr=DOC.sr,out={};
+  return ['vocals','drums','bass'].reduce(function(p,k){return p.then(function(){var b=st[k],q;if(TRX.cancel)throw new Error('cancel');
+    if(b.sampleRate===sr)q=Promise.resolve(b);else{var oc=new OfflineAudioContext(2,Math.max(1,Math.round(b.length*sr/b.sampleRate)),sr),s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();q=oc.startRendering();}
+    return q.then(function(r){return smCopyN(r.getChannelData(0),r.getChannelData(1),n);}).then(function(c){out[k]=c;});});},Promise.resolve()).then(function(){return out;});}
+/* make sure the Song Doctor worker holds the original and the stems (it is restarted after a cancel) */
+function smEnsure(force){var p=DOC.w?Promise.resolve():docCopy(DOC.L,DOC.R).then(function(c){return docCall({cmd:'load',L:c[0],R:c[1],sr:DOC.sr},[c[0].buffer,c[1].buffer]);});
+  return p.then(function(){if(!force&&DOC.w&&DOC.w._st===SM.sig)return null;var o={},tr=[];
+    return ['vocals','drums','bass'].reduce(function(q,k){return q.then(function(){return docCopy(SM.st[k][0],SM.st[k][1]).then(function(c){o[k]=c;tr.push(c[0].buffer,c[1].buffer);});});},Promise.resolve())
+      .then(function(){return docCall({cmd:'stload',st:o},tr,function(f,m){if(TRX.busy)trxStep('Measuring each stem…',0.85+f*0.14);});}).then(function(r){if(DOC.w)DOC.w._st=SM.sig;return r;});});}
+function smAdvice(k){var lu=SM.lu&&SM.lu[k],mx=SM.mixLu;if(lu==null||mx==null)return '';var rel=lu-mx,d=rel-SMREF[k];
+  if(rel<-30)return 'Almost nothing here, so leave it at 0.';
+  if(Math.abs(d)<2.5)return SMN[k]+' sit well against the full mix. Leave at 0 or nudge to taste.';
+  var a=Math.min(6,Math.round(Math.abs(d)));return SMN[k]+' sit '+a+' dB '+(d<0?'low':'high')+' against the full mix. Try '+(d<0?'+':'−')+Math.min(3,a)+' dB.';}
+function smWarnTxt(j){var s=SM.set;return Math.abs(s.g[j])>=6||Math.abs(s.c[j])>=0.8?'Big move: this may expose separation artefacts. Listen solo, then A/B.':'';}
+function smRender(){var out=$('#docOut');if(!out||!DOC.res||!SM.sig||SM.sig!==smSig())return;var c=$('#smCard'),s=SM.set||(SM.set=smDef());
+  if(!c){c=document.createElement('div');c.className='card';c.id='smCard';}if(out.firstChild!==c)out.insertBefore(c,out.firstChild);
+  var qm=$('#docMas');if(qm&&!DOC.busy)qm.textContent=DOC.mast&&!DOC.mast.o.stems?'Quick master again (no split)':'Quick master (no split)';
+  var msg={'':'Splitting the song into vocals, drums, bass and other…',cancel:'Split stopped. Nothing was lost: split again, or use Quick master (no split) below.',skip:'Split skipped. Quick master (no split) below works on the whole mix.',
+    offline:'The stem splitter is not on this phone yet and could not be downloaded. Quick master (no split) below works offline.',long:'Songs over 7 minutes are not split. Quick master (no split) below works on the whole song.',
+    mem:'This phone ran out of memory while splitting. Quick master (no split) below needs much less.',fail:'The split did not work in this browser. Quick master (no split) below still works.'}[SM.state];
+  var h='<span class="kicker">Master a song · 4 stems</span>';
+  if(!SM.st){h+='<p class="note" id="smMsg">'+(msg||'')+'</p>'+(SM.state&&SM.state!=='long'?'<div class="btns"><button class="btn" id="smRe">Split into 4 stems</button></div>':'');c.innerHTML=h;var re=$('#smRe');if(re)re.addEventListener('click',function(){if(!SM.busy&&!DOC.busy){SM.state='';smRender();smSplit();}});return;}
+  h+='<p class="note">Each stem has a level and one character knob. Song Doctor’s advice is under each name. Then Master it and compare A/B at matched loudness.'+(SM.room?'':' Open in Studio will put the stems in a new project (this one is saved first).')+'</p><div class="sm-strips">';
+  SMK.forEach(function(k,j){var cc=SMC[k];h+='<div class="sm-st" data-smk="'+k+'"><div class="row"><b>'+SMN[k]+'</b><button class="btn sm-solo" data-smsolo="'+k+'" aria-pressed="'+(SM.play&&SM.play.k===k?'true':'false')+'" aria-label="Solo '+SMN[k]+'">Solo</button></div>'+
+    '<p class="note sm-adv">'+escH(smAdvice(k))+'</p>'+
+    '<label class="sm-l"><span>Level <output id="smGo'+j+'">'+smDb(s.g[j])+'</output></span><input type="range" min="-6" max="6" step="0.5" value="'+s.g[j]+'" data-smg="'+j+'" aria-label="'+SMN[k]+' level"></label>'+
+    '<label class="sm-l"><span>'+cc[0]+' <output id="smCo'+j+'">'+smCh(j)+'</output></span><input type="range" min="-1" max="1" step="0.05" value="'+s.c[j]+'" data-smc="'+j+'" aria-label="'+SMN[k]+' '+cc[0]+'"></label>'+
+    '<p class="note sm-mv" id="smM'+j+'"'+(smMoveTxt(j)?'':' hidden')+'>'+smMoveTxt(j)+'</p><p class="note warn sm-w" id="smW'+j+'"'+(smWarnTxt(j)?'':' hidden')+'>'+smWarnTxt(j)+'</p></div>';});
+  h+='</div><div class="seg" id="smTgt" role="group" aria-label="Loudness target">'+DOCTG.map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+
+    '<div class="btns"><button class="btn" id="smReset">Reset stems</button><button class="btn primary" id="smGo">Master it</button></div><div id="smAB"></div>'+
+    '<details class="dpro" id="smPro"><summary>Pro: inserts, sends, sidechain, automation</summary>'+
+    '<label class="chk"><span>Master chain on (EQ, glue, limiter)</span><input type="checkbox" id="smChain"'+(s.bypass?'':' checked')+'></label>'+
+    (SM_DUCK_UI?'<label class="chk"><span>Bass ducked by drums (sidechain)</span><input type="checkbox" id="smDuck"'+(SM.duck?' checked':'')+'></label>':'')+
+    '<p class="note">Open in Studio puts the 4 stems on tracks with these levels and characters. The Mix console then gives each stem full inserts (EQ, comp, sat, gate, delay), sends A/B, sidechain and automation. Master the Studio mix comes back here; Share › Send to DAW exports the stems.</p>'+
+    '<div class="btns"><button class="btn" id="smStudio">Open in Studio</button><button class="btn" id="smProj">Master the Studio mix</button></div></details>';
+  c.innerHTML=h;
+  $$('#smCard [data-smg]').forEach(function(el){el.addEventListener('input',function(){var j=+el.getAttribute('data-smg');s.g[j]=clamp(+el.value,-6,6);$('#smGo'+j).textContent=smDb(s.g[j]);smWarn(j);if(SM.play&&SM.play.k===SMK[j])SM.play.g.gain.setTargetAtTime(dbg(s.g[j]),ctx.currentTime,0.02);smStoreSoon();});});
+  $$('#smCard [data-smc]').forEach(function(el){el.addEventListener('input',function(){var j=+el.getAttribute('data-smc');s.c[j]=clamp(+el.value,-1,1);$('#smCo'+j).textContent=smCh(j);smWarn(j);smStoreSoon();});});
+  $$('#smCard [data-smsolo]').forEach(function(b){b.addEventListener('click',function(){smSolo(b.getAttribute('data-smsolo'));});});
+  $$('#smTgt button').forEach(function(b){b.addEventListener('click',function(){DOC.tgt=+b.getAttribute('data-tg');$$('#smTgt button,#docTgt button').forEach(function(x){x.setAttribute('aria-pressed',String(+x.getAttribute('data-tg')===DOC.tgt));});});});
+  $('#smReset').addEventListener('click',function(){var by=s.bypass;SM.set=smDef();SM.set.bypass=by;SM.duck=false;smStore();smRender();});
+  $('#smGo').addEventListener('click',smMaster);$('#smChain').addEventListener('change',function(e){s.bypass=!e.target.checked;smStore();});if($('#smDuck'))$('#smDuck').addEventListener('change',function(e){SM.duck=e.target.checked;});
+  $('#smStudio').addEventListener('click',smStudio);$('#smProj').addEventListener('click',docProject);
+  if(DOC.mast&&DOC.mast.o.stems)docABui();}
+function smDb(v){return (v>0?'+':v<0?'−':'')+dec(Math.abs(v),1)+' dB';}
+function smCh(j){var v=SM.set.c[j],w=SMC[SMK[j]];return Math.abs(v)<0.01?'neutral':(v<0?w[1]:w[2])+' '+Math.round(Math.abs(v)*100)+'%';}
+var SMMV={vocals:['vocal','singing','voice'],drums:['drum','drum sound','drums'],bass:['bass','bass','bass'],other:['other','instrument sound','instruments']};
+function smMoveTxt(j){var v=SM.set.g[j],w=SMMV[SMK[j]];if(Math.abs(v)<0.05)return '';var a=dec(Math.abs(v),1).replace(/\.0$/,''),up=v>0;
+  return (up?'+':'−')+a+' dB '+(up?'lifts':'lowers')+' the '+w[0]+' stem by '+a+' dB. Some '+w[1]+' stays in the other stems and the limiter evens out peaks, so the '+w[2]+' can '+(up?'rise':'drop')+' less.';}
+function smWarn(j){var e=$('#smW'+j);if(e){var t=smWarnTxt(j);e.textContent=t;e.hidden=!t;}var m=$('#smM'+j);if(m){var x=smMoveTxt(j);m.textContent=x;m.hidden=!x;}}
+var smStoreT=0;function smStoreSoon(){clearTimeout(smStoreT);smStoreT=setTimeout(smStore,250);}
+/* stems -> sum -> master chain (or bypass) in the Song Doctor worker; the A/B and export are Song Doctor's */
+function smMaster(){if(!DOC.res||DOC.busy||SM.busy||!SM.st)return;docStop();smStopP();smStore();var o=docOpts(),btn=$('#smGo'),t0=performance.now();o.sg=SM.set.g.slice();o.sc=SM.set.c.slice();o.bypass=!!SM.set.bypass;o.stems=1;o.duck=!!SM.duck;o.amt=6;
+  docBusy(true,'Mastering the stems…');btn.disabled=true;
+  return smEnsure(false).then(function(){return docCall({cmd:'smaster',o:o},[],function(f,m){docP(f,m);var b=$('#smGo');if(b)b.textContent=m+'… '+Math.round(f*100)+'%';});})
+    .then(function(m){m.o=o;m.ms=Math.round(performance.now()-t0);DOC.mast=m;DOC.bA=DOC.bB=null;docABui();var q=$('#docMas');if(q)q.textContent='Quick master (no split)';})
+    .catch(function(e){if(e.message!=='cancel'){console.warn(e);toast('Mastering failed.');}}).then(function(){docBusy(false);var b=$('#smGo');if(b){b.disabled=false;b.textContent='Master again';}});}
+function smBuf(k){return abufFrom(SM.st[k],DOC.sr);}
+function smSolo(k){var was=SM.play&&SM.play.k;smStopP();if(was===k||!SM.st||!ensureAudio())return;transportStop();docStop();
+  SM.soloK=k;smBuf(k).then(function(buf){if(SM.soloK!==k||SM.play)return;var c=ctx,src=c.createBufferSource(),g=c.createGain(),ld=DOC.res.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0];g.gain.value=dbg(SM.set.g[SMK.indexOf(k)]);src.buffer=buf;src.connect(g);g.connect(c.destination);
+  src.start(c.currentTime+0.03,ld?ld.t0:0);SM.play={k:k,src:src,g:g};src.onended=function(){if(SM.play&&SM.play.src===src)smStopP();};smSoloUi();});}
+function smStopP(){var p=SM.play;SM.play=null;SM.soloK=null;if(p){try{p.src.stop();}catch(e){}try{p.g.disconnect();}catch(e){}}smSoloUi();}
+function smSoloUi(){$$('#smCard [data-smsolo]').forEach(function(b){b.setAttribute('aria-pressed',String(!!(SM.play&&SM.play.k===b.getAttribute('data-smsolo'))));});}
+/* Pro: the 4 stems on Studio tracks with the stem settings (level -> fader, character -> EQ insert), optional sidechain bass <- drums */
+var SMEQ={vocals:function(c){return {mf:3500,mid:c*4,hi:c*3};},bass:function(c){return {lo:c*4};},other:function(c){return {mf:300,mid:c*2};}};
+function smStudio(){if(!SM.st||SM.busy||DOC.busy||!ensureAudio())return Promise.resolve();SM.busy=true;smStopP();docStop();var st={};
+  /* the duck is printed into the bass track: the Mix console sidechain can only key from one track, and a real split leaves part of each kick in the bass stem */
+  var duck=SM.duck,db=duck?smEnsure(false).then(function(){return docCall({cmd:'sbass',amt:6},[]);}):Promise.resolve(null);
+  return db.then(function(r){SM.dkBass=r;return SMK.reduce(function(p,k){return p.then(function(){return (k==='bass'&&r?abufFrom([r.L,r.R],DOC.sr):smBuf(k)).then(function(b){st[k]=b;return smPeaks(b);});});},Promise.resolve());}).then(function(){return stemsToTracks(st,DOC.name);}).then(function(n){var ti={};SMK.forEach(function(k){for(var i=tracks.length-1;i>=0;i--)if(tracks[i].name===SMN[k]){ti[k]=i;break;}});
+    SMK.forEach(function(k,j){var i=ti[k];if(i==null)return;var t=tracks[i];mxSet(String(i),SM.set.g[j]);var c=SM.set.c[j];t.ins=t.ins||[];
+      if(Math.abs(c)>=0.01&&SMEQ[k])t.ins.push({type:'eq',on:true,p:SMEQ[k](c)});
+});
+    return smSteps([function(){insRebuildAll();},function(){try{applyMix();}catch(e){}},function(){try{renderMixer();}catch(e){}markDirty();},function(){if(n)stemsShow(DOC.name);}]).then(function(){SM.busy=false;SM.ti=ti;return ti;});})
+  .catch(function(e){SM.busy=false;console.warn(e);toast('Could not place the stems.');});}
+function smSteps(fs){return fs.reduce(function(p,f){return p.then(function(){return new Promise(function(r){setTimeout(function(){f();r();},0);});});},Promise.resolve());}
+function smInit(){var f=document.createElement('input');f.type='file';f.id='smFile';f.accept='audio/*,.wav,.mp3,.m4a,.ogg,.flac,.aac';f.className='vh';f.hidden=true;document.body.appendChild(f);
+  f.addEventListener('change',function(){var x=f.files&&f.files[0];f.value='';smOpen(x);});}
+try{smInit();}catch(e){errLog.push('sm: '+e.message);}
 var hist={stack:[],idx:-1,timer:null,lock:false,last:''};
 function histCommit(){
   if(hist.lock||!ctx||offlineRender)return;
@@ -7962,11 +8169,11 @@ function trxDemucs(){if(trxDm&&trxDm._ready)return Promise.resolve(trxDm);var ro
     trxDm.onerror=function(e){rej(new Error('demucs: '+(e.message||'could not start')));};
     trxDm.postMessage({t:'init',base:base,ort:root+'vendor/ort/'});});});}
 /* returns {vocals, drums, bass, other} as stereo 44.1 kHz AudioBuffers of the same length (aligned) */
-function trxSplit(buf){return trxRes(buf,44100,2).then(function(b){return trxDemucs().then(function(w){return new Promise(function(res,rej){var t0=performance.now();w._rej=rej;
+function trxSplit(buf){return smRes44(buf).then(function(c44){return trxDemucs().then(function(w){return new Promise(function(res,rej){var t0=performance.now();w._rej=rej;
   trxStep(w._ep==='webgpu'?'Splitting into vocals, drums, bass and other…':'Splitting into vocals, drums, bass and other (no GPU here, so this takes a while)…',0.16);
   w.onmessage=function(e){var d=e.data;if(d.t==='p'){var el=(performance.now()-t0)/1000;trxStep('Splitting the stems'+(d.f>0.04?' · about '+trxDur(el/d.f*(1-d.f))+' left':'…'),0.16+d.f*0.49);}
-    else if(d.t==='done'){var st={};d.names.forEach(function(nm,i){var s=d.stems[i],ab=ctx.createBuffer(2,s[0].length,44100);ab.getChannelData(0).set(s[0]);ab.getChannelData(1).set(s[1]);st[nm]=ab;});try{w.terminate();}catch(x){}trxDm=null;res(st);}else if(d.t==='err')rej(new Error(/memory|alloc|Out of/i.test(d.m)?'mem':'demucs: '+d.m));};
-  var L=b.getChannelData(0).slice(),R=b.getChannelData(1).slice();w.postMessage({t:'run',L:L,R:R,overlap:1},[L.buffer,R.buffer]);});});});}
+    else if(d.t==='done'){var st={};try{w.terminate();}catch(x){}trxDm=null;trxStep('Collecting the stems…',0.66);d.names.reduce(function(p,nm,i){return p.then(function(){return abufFrom(d.stems[i],44100).then(function(ab){st[nm]=ab;});});},Promise.resolve()).then(function(){res(st);},rej);}else if(d.t==='err')rej(new Error(/memory|alloc|Out of/i.test(d.m)?'mem':'demucs: '+d.m));};
+  Promise.resolve(c44).then(function(c){w.postMessage({t:'run',L:c[0],R:c[1],overlap:1},[c[0].buffer,c[1].buffer]);});});});});}
 /* trxSplit, with a Retry box (overlay stays open) when the model download fails */
 function stemsSplit(part){return trxSplit(part).catch(function(e){var m=(e&&e.message)||'';if(!/download|manifest|Failed to fetch|NetworkError/i.test(m))throw e;
   if(trxDm){try{trxDm.terminate();}catch(x){}trxDm=null;}if(TRX.cancel)throw new Error('cancel');
@@ -7983,7 +8190,7 @@ function stemsToTracks(st,name){var order=STEM_ORDER.filter(function(o){return s
   var pre=MAXAUD-audioCount()<order.length?stemsNewProject().then(function(){TRX.stNewDone=true;}):Promise.resolve();
   return pre.then(function(){var s=dawSnap(daw.play),made=0;
     return order.reduce(function(p,o){return p.then(function(){return new Promise(function(r){setTimeout(function(){var b=st[o[0]],ti=addAudioTrack(o[1],true);if(ti>=0){newClip({type:'aud',ti:ti,s:s,off:0,dur:b.duration,buf:abufAdd(b),name:(name||'Song').slice(0,28)+' · '+o[1]});made++;}r();},0);});});},Promise.resolve())
-    .then(function(){seq.src='arrange';updTransportUI();renderMixer();renderSpUI();renderDawHeads();renderInsp();dawNeed=true;markDirty();return made;});});}
+    .then(function(){seq.src='arrange';updTransportUI();return smSteps([renderMixer,renderSpUI,renderDawHeads,renderInsp]);}).then(function(){dawNeed=true;markDirty();return made;});});}
 /* after placing: open Song › Studio on the new stem tracks with the first stem clip selected */
 function stemsShow(nm){var cs=daw.clips.filter(function(c){return c.type==='aud'&&c.name&&c.name.indexOf((nm||'Song').slice(0,28)+' · ')===0;});if(!cs.length)return;var c=cs[cs.length-STEM_ORDER.length]||cs[0];
   try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(e){}window.scrollTo(0,0);
@@ -10326,7 +10533,7 @@ function shareInit(){var d=document.createElement('div');d.className='gx-sheet';
     '<div class="gx-sec"><div class="sh-t"><b>Audio</b></div><div class="seg" id="shBits" role="group" aria-label="WAV bit depth"><button data-bits="24" aria-pressed="true">24-bit</button><button data-bits="16" aria-pressed="false">16-bit (CD)</button></div>'+
     it('wav','Song (WAV)','The whole arrangement, mastered')+it('stems','Stems','One WAV per track + full mix, all from bar 1')+it('rec','Capture output','Record what you play live to a WAV')+'</div>'+
     '<div class="gx-sec"><div class="sh-t"><b>Notes &amp; score</b></div>'+it('midi','MIDI + MusicXML','For any DAW, MuseScore, Sibelius…')+it('score','Sheet music','View, print or save as PDF')+'</div>'+
-    '<div class="gx-sec"><div class="sh-t"><b>Project</b></div>'+it('proj','Project backup (.ecou)','Everything, to restore on any device')+it('doc','Song Doctor','Loudness, balance and gentle master check')+'</div></div>';
+    '<div class="gx-sec"><div class="sh-t"><b>Project</b></div>'+it('proj','Project backup (.ecou)','Everything, to restore on any device')+it('master','Master a song','Import a song: split into 4 stems, master each one')+it('doc','Song Doctor','Loudness, balance and gentle master check')+'</div></div>';
   document.body.appendChild(d);
   var sb=document.createElement('button');sb.className='hbtn';sb.id='shareBtn';sb.setAttribute('aria-label','Share and export');sb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
   var lc=$('#lcd');lc.parentNode.insertBefore(sb,lc.nextSibling);sb.addEventListener('click',shareOpen);
@@ -10336,7 +10543,7 @@ function shareInit(){var d=document.createElement('div');d.className='gx-sheet';
   $$('#shBits button').forEach(function(b){b.addEventListener('click',function(){WAVBITS=+b.getAttribute('data-bits');$$('#shBits button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});});});
   $('#rlMon').addEventListener('change',function(){REEL.mon=this.checked;});
   $('#rlGo').addEventListener('click',reelMake);$('#rlCancel').addEventListener('click',reelCancel);$('#rlShare').addEventListener('click',reelShare);$('#rlDl').addEventListener('click',function(){if(REEL.blob)saveBlob(REEL.blob,REEL.name,'Video saved.');});
-  $$('#shareSheet [data-sh]').forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-sh');
+  $$('#shareSheet [data-sh]').forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-sh');if(k==='master'){shareClose();smPick();return;}
     if(k==='wav'){exportSongOffline(false,stemSrc(),b.querySelector('b'));}
     else if(k==='stems'){$('#stemsBtn').click();var o=b.querySelector('small'),ot=o.textContent,iv=setInterval(function(){if(stemsRunning)o.textContent=$('#stemsBtn').textContent;else{clearInterval(iv);o.textContent=ot;}},200);}
     else if(k==='rec'){shareClose();$('#rec').click();}
@@ -10828,7 +11035,7 @@ function initHome(){
   $('#shelf').addEventListener('click',function(e){var x=e.target.closest('[data-sh]');if(!x)return;var it=shelfGet(x.closest('[data-shid]').getAttribute('data-shid'));if(!it)return;var k=x.getAttribute('data-sh');
     if(it.kind==='idea'){ensureAudio();if(k==='hear')ideaHear(it);else if(k==='dev')ideaDevSheet(it);else ideaDev(it,'song');return;}
     if(k==='hear')hearBuf(it.buf);else if(k==='card')scOpen(it);else echoSong(it);});
-  $$('#t-home [data-qs]').forEach(function(q){q.addEventListener('click',function(){var k=q.getAttribute('data-qs');ensureAudio();
+  $$('#t-home [data-qs]').forEach(function(q){q.addEventListener('click',function(){var k=q.getAttribute('data-qs');ensureAudio();if(k==='master'){smPick();return;}
     if(k==='band'){GAR.view='play';if(showTab.cur!=='t-gar')showTab('t-gar');garOpen('band');}else if(k==='inst'){GAR.view='sounds';showTab('t-gar');}else if(k==='pads')showTab('t-pad');else if(k==='morph'){showTab('t-ins');try{setEngine('sampler');}catch(e){}setTimeout(function(){var m=$('#morphState');if(m&&m.closest('.card'))m.closest('.card').scrollIntoView({block:'center'});},120);}else if(k==='sing'){GAR.view='play';if(showTab.cur!=='t-gar')showTab('t-gar');garOpen('vocal');}else navGo('song');});});
   $('#shelfLib').addEventListener('click',function(){showTab('t-ins');});
   $('#homeAllProj').addEventListener('click',function(){navGo('song');listProjects();setTimeout(function(){var p=$('#projList');if(p)p.scrollIntoView({block:'center'});},120);});
@@ -11301,6 +11508,6 @@ $('#midiOn').addEventListener('click',midiConnect);
 $$('[data-exp]').forEach(function(b){b.addEventListener('click',function(){ensureAudio();var k=b.getAttribute('data-exp'),s=slots[k];if(!s.buf)return;saveWav(encodeWav([s.buf.getChannelData(0)],s.buf.sampleRate),'ecou-'+s.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-'+nname(ftom(s.root)));});});
 })();
 </script>
-<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="6b7f31a157",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("beta/version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
+<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="6b6ad060f6",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("beta/version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
 </body>
 </html>
