@@ -127,7 +127,7 @@ function drawDaw(pos){
     g.globalAlpha=c.mute?0.35:1;g.fillStyle=hexA(col,0.22);rr(g,x0,y,Math.max(2,w),h,6);g.fill();
     g.save();g.beginPath();g.rect(Math.max(0,x0),y,Math.min(W,x0+w)-Math.max(0,x0),h);g.clip();
     g.fillStyle=hexA(col,0.9);g.font='700 11px Inter, system-ui, sans-serif';g.fillText(clipName(c)+(c.type==='aud'&&c.takes&&c.takes.length>1?'  ·  take '+(c.takes.indexOf(c.buf)+1)+'/'+c.takes.length:'')+(c.loop?'  ↻':''),Math.max(x0,0)+6,y+13);
-    if(c.type==='pat')drawPatClip(g,c,x0,y+17,w,h-20,col);else drawAudClip(g,c,x0,y+17,w,h-20,col);
+    if(c.type==='pat')drawPatClip(g,c,x0,y+17,w,h-20,col);else{drawAudClip(g,c,x0,y+17,w,h-20,col);if(c.rg&&c.rg.length)cfxDraw(g,c,x0,y,w,h);}
     g.restore();
     g.lineWidth=sel?2:1;g.strokeStyle=sel?'#F4F4F7':hexA(col,0.75);rr(g,x0+0.5,y+0.5,Math.max(2,w)-1,h-1,6);g.stroke();
     if(sel&&daw.auto==='off'){g.fillStyle='#F4F4F7';g.fillRect(x0+2,y+h/2-9,3,18);g.fillRect(x0+w-5,y+h/2-9,3,18);}
@@ -218,7 +218,7 @@ function renderInsp(){
         '<label class="ctl"><span class="row"><span>Fade in</span><output id="ciFio">'+dec(c.fi,2)+' s</output></span><input type="range" id="ciFi" min="0" max="'+maxF+'" step="0.005" value="'+Math.min(c.fi,maxF)+'"></label>'+
         '<label class="ctl"><span class="row"><span>Fade out</span><output id="ciFoo">'+dec(c.fo,2)+' s</output></span><input type="range" id="ciFo" min="0" max="'+maxF+'" step="0.005" value="'+Math.min(c.fo,maxF)+'"></label></div>';
       if(c.takes&&c.takes.length>1)h+='<div class="row"><span class="mu">Takes</span><div class="row" style="gap:6px"><button class="mv" id="ciTp" aria-label="Previous take">◀</button><strong>'+(c.takes.indexOf(c.buf)+1)+' / '+c.takes.length+'</strong><button class="mv" id="ciTn" aria-label="Next take">▶</button><button class="btn" id="ciTk" style="min-height:36px;font-size:13px">Keep only this</button></div></div>';
-      h+='<div class="btn3"><button class="btn" id="ciNorm">Normalize</button><button class="btn" id="ciRev">Reverse</button><button class="btn" id="ciLoopSel">Loop this</button></div>'+clipSendRow(c)+vtInspRow(c)+tsInspRow(c)+(b?'<p class="note">Source '+dec(b.duration,2)+' s · '+(b.numberOfChannels>1?'stereo':'mono')+' · '+Math.round(b.sampleRate/100)/10+' kHz</p>':'');}
+      h+='<div class="btn3"><button class="btn" id="ciNorm">Normalize</button><button class="btn" id="ciRev">Reverse</button><button class="btn" id="ciLoopSel">Loop this</button></div>'+clipSendRow(c)+vtInspRow(c)+cfxInspRow(c)+tsInspRow(c)+(b?'<p class="note">Source '+dec(b.duration,2)+' s · '+(b.numberOfChannels>1?'stereo':'mono')+' · '+Math.round(b.sampleRate/100)/10+' kHz</p>':'');}
     el.innerHTML=h;bindInsp(c);return;
   }
   var t=tracks[daw.lane]||tracks[0],ti=tracks.indexOf(t),k=daw.auto;
@@ -283,8 +283,8 @@ function bindInsp(c){
       $('#ciTk').addEventListener('click',function(){c.takes=[c.buf];done();toast('Other takes removed (Undo brings them back).',1600);});}
     clipSendBind(c);
     $('#ciNorm').addEventListener('click',function(){var b=abuf[c.buf];if(!b)return;var pk=0;for(var ch=0;ch<b.numberOfChannels;ch++){var d=b.getChannelData(ch);for(var i=0;i<d.length;i++){var a=Math.abs(d[i]);if(a>pk)pk=a;}}if(pk>0){c.gain=Math.round((20*Math.log10(0.891/pk))*10)/10;done();toast('Clip gain set to '+dec(c.gain,1)+' dB (peak −1 dBFS).',1600);}});
-    $('#ciRev').addEventListener('click',function(){var b=abuf[c.buf];if(!b)return;var nb=ctx.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(var ch=0;ch<b.numberOfChannels;ch++){var s=b.getChannelData(ch),d=nb.getChannelData(ch),n=s.length;for(var i=0;i<n;i++)d[i]=s[n-1-i];}var id=abufAdd(nb),k=c.takes.indexOf(c.buf);c.buf=id;if(k>=0)c.takes[k]=id;if(!c.loop)c.off=Math.max(0,b.duration-c.off-c.dur);done();});
-    vtBindInsp(c);
+    $('#ciRev').addEventListener('click',function(){var b=abuf[c.buf];if(!b)return;var nb=ctx.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(var ch=0;ch<b.numberOfChannels;ch++){var s=b.getChannelData(ch),d=nb.getChannelData(ch),n=s.length;for(var i=0;i<n;i++)d[i]=s[n-1-i];}var id=abufAdd(nb),k=c.takes.indexOf(c.buf);c.buf=id;if(k>=0)c.takes[k]=id;if(!c.loop)c.off=Math.max(0,b.duration-c.off-c.dur);if(c.rg)c.rg.forEach(function(r){var a=r.a;r.a=Math.max(0,b.duration-r.b);r.b=b.duration-a;});done();});
+    vtBindInsp(c);cfxBindInsp(c);
     $('#ciLoopSel').addEventListener('click',function(){daw.loop={on:true,a:Math.floor(c.s),b:Math.max(Math.floor(c.s)+1,Math.round(clipEnd(c)))};updDawTr();done();});
   }
 }
@@ -394,6 +394,7 @@ function initDawPointer(){
       renderInsp();renderDawHeads();}
     else if(dp.kind==='clip'){
       if(dp.moved){if(JSON.stringify(dp.c)!==JSON.stringify(dp.orig))markDirty();renderInsp();}
+      else if(dp.c.type==='aud'&&dp.c.rg&&dp.c.rg.length&&cfxTapBand(dp.c,p.x)){}
       else{var now2=performance.now();if(now2-lastTap.t<350&&lastTap.c===dp.c&&dp.c.type==='pat'){var cc=dp.c;setPattern(cc.p);if(cc.ti===0)showTab('t-pad');else{songSel=cc.ti;selectTrack(cc.ti);renderTrackSegs();showTab('t-song');}}lastTap={t:now2,c:dp.c,x:p.x,y:p.y};}
     }
     else if(dp.kind==='autoNew'&&tap){var ta=tracks[dp.ti],ka=daw.auto,Aa=AUTOP[ka],topa=laneY(dp.ti)+8,hha=DLH-16;if(!ta.auto)ta.auto={};var aa=ta.auto[ka]||[];aa.push({s:dawSnap(p.x/daw.ppx+daw.sx,daw.snap||1),v:clamp(Aa.min+(1-(p.y-topa)/hha)*(Aa.max-Aa.min),Aa.min,Aa.max)});aa.sort(function(a,b){return a.s-b.s;});ta.auto[ka]=aa;applyMix();markDirty();if(!seq.on)autoPreview();}

@@ -22,15 +22,15 @@ function smPeaks(b){if(peakCache.get(b))return Promise.resolve();return new Prom
 /* duck hidden until it passes G5 on real splits (2026-12-02) */
 var SM_DUCK_UI=false;
 var SM={kin:1,st:null,lu:null,mixLu:null,set:null,sig:'',busy:false,state:'',room:true,play:null,duck:false,saved:null};
-function smDef(){return {g:[0,0,0,0],c:[0,0,0,0],bypass:false};}
+function smDef(){return {g:[0,0,0,0],c:[0,0,0,0],bypass:false,rg:{}};}
 function smSig(){return DOC.L?DOC.name+'|'+DOC.L.length+'|'+DOC.sr:'';}
 function smStoreAll(){try{return JSON.parse(localStorage.getItem('ecou-sm')||'{}')||{};}catch(e){return {};}}
-function smNorm(d){var o=smDef();if(!d)return o;for(var j=0;j<4;j++){o.g[j]=clamp(+(d.g&&d.g[j])||0,-6,6);o.c[j]=clamp(+(d.c&&d.c[j])||0,-1,1);}o.bypass=!!d.bypass;return o;}
-function smStore(){if(!SM.sig||!SM.set)return;try{var all=smStoreAll();all[SM.sig]={g:SM.set.g,c:SM.set.c,bypass:SM.set.bypass,t:Date.now()};Object.keys(all).sort(function(a,b){return all[b].t-all[a].t;}).slice(20).forEach(function(k){delete all[k];});localStorage.setItem('ecou-sm',JSON.stringify(all));}catch(e){}SM.saved={sig:SM.sig,g:SM.set.g.slice(),c:SM.set.c.slice(),bypass:SM.set.bypass};}
+function smNorm(d){var o=smDef();if(!d)return o;for(var j=0;j<4;j++){o.g[j]=clamp(+(d.g&&d.g[j])||0,-6,6);o.c[j]=clamp(+(d.c&&d.c[j])||0,-1,1);}o.bypass=!!d.bypass;o.rg=cfxNormRgs(d.rg);return o;}
+function smStore(){if(!SM.sig||!SM.set)return;try{var all=smStoreAll();all[SM.sig]={g:SM.set.g,c:SM.set.c,bypass:SM.set.bypass,rg:SM.set.rg||{},t:Date.now()};Object.keys(all).sort(function(a,b){return all[b].t-all[a].t;}).slice(20).forEach(function(k){delete all[k];});localStorage.setItem('ecou-sm',JSON.stringify(all));}catch(e){}SM.saved={sig:SM.sig,g:SM.set.g.slice(),c:SM.set.c.slice(),bypass:SM.set.bypass,rg:JSON.parse(JSON.stringify(SM.set.rg||{}))};}
 function smRestore(){var a=smStoreAll()[SM.sig];if(a)return smNorm(a);if(SM.saved&&SM.saved.sig===SM.sig)return smNorm(SM.saved);return smDef();}
 /* project file: the stem settings of the last song travel with the project */
-function smSave(){return SM.saved?{sig:SM.saved.sig,g:SM.saved.g,c:SM.saved.c,bypass:SM.saved.bypass}:null;}
-function smLoad(d){if(!d||typeof d.sig!=='string')return;var n=smNorm(d);SM.saved={sig:d.sig,g:n.g,c:n.c,bypass:n.bypass};try{var all=smStoreAll();if(!all[d.sig]){all[d.sig]={g:n.g,c:n.c,bypass:n.bypass,t:Date.now()};localStorage.setItem('ecou-sm',JSON.stringify(all));}}catch(e){}}
+function smSave(){return SM.saved?{sig:SM.saved.sig,g:SM.saved.g,c:SM.saved.c,bypass:SM.saved.bypass,rg:SM.saved.rg||{}}:null;}
+function smLoad(d){if(!d||typeof d.sig!=='string')return;var n=smNorm(d);SM.saved={sig:d.sig,g:n.g,c:n.c,bypass:n.bypass,rg:n.rg};try{var all=smStoreAll();if(!all[d.sig]){all[d.sig]={g:n.g,c:n.c,bypass:n.bypass,rg:n.rg,t:Date.now()};localStorage.setItem('ecou-sm',JSON.stringify(all));}}catch(e){}}
 function smPick(){var f=$('#smFile');if(f)f.click();}
 /* the one entry for all three buttons */
 function smOpen(file){if(!file)return Promise.resolve();if(DOC.busy||TRX.busy||SM.busy){toast('Busy: wait for the current job or cancel it.');return Promise.resolve();}
@@ -83,7 +83,7 @@ function smRender(){var out=$('#docOut');if(!out||!DOC.res||!SM.sig||SM.sig!==sm
   if(!SM.st){h+='<p class="note" id="smMsg">'+(msg||'')+'</p>'+(SM.state&&SM.state!=='long'?'<div class="btns"><button class="btn" id="smRe">Split into 4 stems</button></div>':'');c.innerHTML=h;var re=$('#smRe');if(re)re.addEventListener('click',function(){if(!SM.busy&&!DOC.busy){SM.state='';smRender();smSplit();}});return;}
   h+='<p class="note">Each stem has a level and one character knob. Song Doctor’s advice is under each name. Then Master it and compare A/B at matched loudness.'+(SM.room?'':' Open in Studio will put the stems in a new project (this one is saved first).')+'</p><div class="sm-strips">';
   SMK.forEach(function(k,j){var cc=SMC[k];h+='<div class="sm-st" data-smk="'+k+'"><div class="row"><b>'+SMN[k]+'</b><button class="btn sm-solo" data-smsolo="'+k+'" aria-pressed="'+(SM.play&&SM.play.k===k?'true':'false')+'" aria-label="Solo '+SMN[k]+'">Solo</button></div>'+
-    '<p class="note sm-adv">'+escH(smAdvice(k))+'</p>'+
+    '<p class="note sm-adv">'+escH(smAdvice(k))+'</p>'+'<div class="row" style="gap:6px"><button class="btn sm-ed" data-smed="'+k+'" aria-label="Edit '+CFXSN[k]+': an effect on one part">Edit '+CFXSN[k]+'</button></div>'+(cfxStemRg(k).length?'<p class="note sm-rg" id="smRg'+j+'">'+escH(cfxStemSum(k))+'</p>':'')+
     '<label class="sm-l"><span>Level <output id="smGo'+j+'">'+smDb(s.g[j])+'</output></span><input type="range" min="-6" max="6" step="0.5" value="'+s.g[j]+'" data-smg="'+j+'" aria-label="'+SMN[k]+' level"></label>'+
     '<label class="sm-l"><span>'+cc[0]+' <output id="smCo'+j+'">'+smCh(j)+'</output></span><input type="range" min="-1" max="1" step="0.05" value="'+s.c[j]+'" data-smc="'+j+'" aria-label="'+SMN[k]+' '+cc[0]+'"></label>'+
     '<p class="note sm-mv" id="smM'+j+'"'+(smMoveTxt(j)?'':' hidden')+'>'+smMoveTxt(j)+'</p><p class="note warn sm-w" id="smW'+j+'"'+(smWarnTxt(j)?'':' hidden')+'>'+smWarnTxt(j)+'</p></div>';});
@@ -97,6 +97,7 @@ function smRender(){var out=$('#docOut');if(!out||!DOC.res||!SM.sig||SM.sig!==sm
   c.innerHTML=h;
   $$('#smCard [data-smg]').forEach(function(el){el.addEventListener('input',function(){var j=+el.getAttribute('data-smg');s.g[j]=clamp(+el.value,-6,6);$('#smGo'+j).textContent=smDb(s.g[j]);smWarn(j);if(SM.play&&SM.play.k===SMK[j])SM.play.g.gain.setTargetAtTime(dbg(s.g[j]),ctx.currentTime,0.02);smStoreSoon();});});
   $$('#smCard [data-smc]').forEach(function(el){el.addEventListener('input',function(){var j=+el.getAttribute('data-smc');s.c[j]=clamp(+el.value,-1,1);$('#smCo'+j).textContent=smCh(j);smWarn(j);smStoreSoon();});});
+  $$('#smCard [data-smed]').forEach(function(b){b.addEventListener('click',function(){cfxStemOpen(b.getAttribute('data-smed'));});});
   $$('#smCard [data-smsolo]').forEach(function(b){b.addEventListener('click',function(){smSolo(b.getAttribute('data-smsolo'));});});
   $$('#smTgt button').forEach(function(b){b.addEventListener('click',function(){DOC.tgt=+b.getAttribute('data-tg');$$('#smTgt button,#docTgt button').forEach(function(x){x.setAttribute('aria-pressed',String(+x.getAttribute('data-tg')===DOC.tgt));});});});
   $('#smReset').addEventListener('click',function(){var by=s.bypass;SM.set=smDef();SM.set.bypass=by;SM.duck=false;smStore();smRender();});
@@ -116,7 +117,7 @@ function smMaster(){if(!DOC.res||DOC.busy||SM.busy||!SM.st)return;docStop();smSt
   return smEnsure(false).then(function(){return docCall({cmd:'smaster',o:o},[],function(f,m){docP(f,m);var b=$('#smGo');if(b)b.textContent=m+'… '+Math.round(f*100)+'%';});})
     .then(function(m){m.o=o;m.ms=Math.round(performance.now()-t0);DOC.mast=m;DOC.bA=DOC.bB=null;docABui();var q=$('#docMas');if(q)q.textContent='Quick master (no split)';})
     .catch(function(e){if(e.message!=='cancel'){console.warn(e);toast('Mastering failed.');}}).then(function(){docBusy(false);var b=$('#smGo');if(b){b.disabled=false;b.textContent='Master again';}});}
-function smBuf(k){return abufFrom(SM.st[k],DOC.sr);}
+function smBuf(k,raw){var rg=!raw&&SM.set&&SM.set.rg&&SM.set.rg[k];return Promise.resolve(rg&&rg.length?cfxStemEd(k):SM.st[k]).then(function(ch){return abufFrom(ch,DOC.sr);});}
 function smSolo(k){var was=SM.play&&SM.play.k;smStopP();if(was===k||!SM.st||!ensureAudio())return;transportStop();docStop();
   SM.soloK=k;smBuf(k).then(function(buf){if(SM.soloK!==k||SM.play)return;var c=ctx,src=c.createBufferSource(),g=c.createGain(),ld=DOC.res.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0];g.gain.value=dbg(SM.set.g[SMK.indexOf(k)]);src.buffer=buf;src.connect(g);g.connect(c.destination);
   src.start(c.currentTime+0.03,ld?ld.t0:0);SM.play={k:k,src:src,g:g};src.onended=function(){if(SM.play&&SM.play.src===src)smStopP();};smSoloUi();});}
@@ -127,9 +128,10 @@ var SMEQ={vocals:function(c){return {mf:3500,mid:c*4,hi:c*3};},bass:function(c){
 function smStudio(){if(!SM.st||SM.busy||DOC.busy||!ensureAudio())return Promise.resolve();SM.busy=true;smStopP();docStop();var st={};
   /* the duck is printed into the bass track: the Mix console sidechain can only key from one track, and a real split leaves part of each kick in the bass stem */
   var duck=SM.duck,db=duck?smEnsure(false).then(function(){return docCall({cmd:'sbass',amt:6},[]);}):Promise.resolve(null);
-  return db.then(function(r){SM.dkBass=r;return SMK.reduce(function(p,k){return p.then(function(){return (k==='bass'&&r?abufFrom([r.L,r.R],DOC.sr):smBuf(k)).then(function(b){st[k]=b;return smPeaks(b);});});},Promise.resolve());}).then(function(){return stemsToTracks(st,DOC.name);}).then(function(n){var ti={};SMK.forEach(function(k){for(var i=tracks.length-1;i>=0;i--)if(tracks[i].name===SMN[k]){ti[k]=i;break;}});
+  return db.then(function(r){SM.dkBass=r;return SMK.reduce(function(p,k){return p.then(function(){return (k==='bass'&&r?abufFrom([r.L,r.R],DOC.sr):smBuf(k,true)).then(function(b){st[k]=b;return smPeaks(b);});});},Promise.resolve());}).then(function(){return stemsToTracks(st,DOC.name);}).then(function(n){var ti={};SMK.forEach(function(k){for(var i=tracks.length-1;i>=0;i--)if(tracks[i].name===SMN[k]){ti[k]=i;break;}});
     SMK.forEach(function(k,j){var i=ti[k];if(i==null)return;var t=tracks[i];mxSet(String(i),SM.set.g[j]);var c=SM.set.c[j];t.ins=t.ins||[];
       if(Math.abs(c)>=0.01&&SMEQ[k])t.ins.push({type:'eq',on:true,p:SMEQ[k](c)});
+      var rg=SM.set.rg&&SM.set.rg[k];if(rg&&rg.length)daw.clips.forEach(function(cl){if(cl.ti===i&&cl.type==='aud')cl.rg=cfxNorm(JSON.parse(JSON.stringify(rg)));});
 });
     return smSteps([function(){insRebuildAll();},function(){try{applyMix();}catch(e){}},function(){try{renderMixer();}catch(e){}markDirty();},function(){if(n)stemsShow(DOC.name);}]).then(function(){SM.busy=false;SM.ti=ti;return ti;});})
   .catch(function(e){SM.busy=false;console.warn(e);toast('Could not place the stems.');});}
