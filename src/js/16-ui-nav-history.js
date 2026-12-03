@@ -34,14 +34,14 @@ function histGo(d){
 function updUndoUI(){$('#undoBtn').disabled=hist.idx<=0;$('#redoBtn').disabled=hist.idx>=hist.stack.length-1;}
 
 /* ---------- UI ---------- */
-var TABH={'t-home':'home','t-gar':'garage','t-cap':'capture','t-ins':'instrument','t-mod':'modulation','t-pad':'pads','t-song':'song','t-daw':'studio','t-fx':'mix'},overlay=null;
+var TABH={'t-home':'home','t-gar':'garage','t-cap':'capture','t-ins':'instrument','t-mod':'modulation','t-pad':'pads','t-song':'song','t-daw':'studio','t-fx':'mix','t-ln':'launch'},overlay=null;
 function hideOverlayEls(name){if(name==='tab'){tabHide();return;}if(name==='score'){$('#scoreOv').hidden=true;$('#scoreInner').innerHTML='';}if(name==='take')$('#take').classList.remove('show');}
 function pushOverlay(name){overlay=name;try{if(location.hash!=='#'+name)location.hash=name;}catch(e){}}
 function closeOverlay(name){hideOverlayEls(name);if(overlay===name){overlay=null;try{if(location.hash==='#'+name)history.back();}catch(e){}}}
 function showTab(id,fromHash){if(!TABH[id])return;try{garSheetClose();}catch(e){}try{if(showTab.cur!==id)cfxStemClose();}catch(e){}try{if(showTab.cur&&showTab.cur!==id)micTabSwitch(showTab.cur,id);}catch(e){}var tt=$('#toast');if(tt&&showTab.cur!==id){tt.classList.remove('show');}if(FLOW)FLOW.share=false;
   $$('.tab').forEach(function(t){t.classList.toggle('active',t.id===id);});
   $('main').scrollTop=0;$('#kbwrap').hidden=id==='t-pad'||id==='t-home'||id==='t-fx';showTab.cur=id;var KBS=showTab.kb||(showTab.kb={});setKbCollapsed(id in KBS?KBS[id]:(id==='t-daw'||id==='t-song'||id==='t-fx'));
-  if(id==='t-song'){renderSongUI();drawRoll();}if(id==='t-pad'){paintSteps();updJam();}if(id==='t-daw')dawShown();if(id==='t-home')homeShown();document.body.classList.toggle('on-gar',id==='t-gar');if(id==='t-gar')garShown();else if(GAR.apOn>=0)garApStop();navSync();
+  if(id==='t-song'){renderSongUI();drawRoll();}if(id==='t-pad'){paintSteps();updJam();}if(id==='t-daw')dawShown();if(id==='t-home')homeShown();if(id==='t-ln'&&typeof lcShown==='function')lcShown();document.body.classList.toggle('on-gar',id==='t-gar');if(id==='t-gar')garShown();else if(GAR.apOn>=0)garApStop();navSync();
   if(!fromHash){try{if(location.hash!=='#'+TABH[id])location.hash=TABH[id];}catch(e){}}}
 window.addEventListener('hashchange',function(){var h=(location.hash||'').slice(1);
   if(overlay&&h!==overlay){var o=overlay;overlay=null;hideOverlayEls(o);}
@@ -51,8 +51,8 @@ window.addEventListener('beforeunload',function(e){if(dirty&&ctx){try{saveProjec
 
 /* ---------- v2 navigation: 5 tabs over the 8 legacy panels (ids unchanged) ---------- */
 var NAV5={sub:{play:'inst',sound:'t-cap',song:'t-song',mix:'t-fx'},
-  subs:{play:[['inst','Instruments'],['pads','Pads'],['loops','Loops']],sound:[['t-cap','Capture'],['t-ins','Synth+Morph'],['t-mod','Motion']],song:[['t-song','Sections'],['tracks','Tracks'],['t-daw','Studio']],mix:[['t-fx','Mixer'],['doctor','Song Doctor']]},
-  of:{'t-home':'home','t-cap':'sound','t-ins':'sound','t-mod':'sound','t-pad':'play','t-song':'song','t-daw':'song','t-fx':'mix'}};
+  subs:{play:[['inst','Instruments'],['pads','Pads'],['loops','Loops']],sound:[['t-cap','Capture'],['t-ins','Synth+Morph'],['t-mod','Motion']],song:[['t-song','Sections'],['tracks','Tracks'],['t-daw','Studio'],['t-ln','Launch']],mix:[['t-fx','Mixer'],['doctor','Song Doctor']]},
+  of:{'t-home':'home','t-cap':'sound','t-ins':'sound','t-mod':'sound','t-pad':'play','t-song':'song','t-daw':'song','t-ln':'song','t-fx':'mix'}};
 var FLOW={share:false,steps:['Capture','Transform','Play','Create','Produce','Share']};
 function navCur(){var id=showTab.cur||'t-pad';if(id==='t-gar'){var v=GAR.view;return v==='tracks'?'song':'play';}return NAV5.of[id]||'play';}
 function subCur(){var id=showTab.cur||'t-pad';if(id==='t-fx')return DOC&&DOC.view?'doctor':'t-fx';if(id==='t-gar')return GAR.view==='tracks'?'tracks':GAR.view==='loops'?'loops':'inst';return id==='t-pad'?'pads':id;}

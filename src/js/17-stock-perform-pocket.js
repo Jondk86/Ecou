@@ -162,7 +162,7 @@ function pfOff(id,when){
 }
 /* note repeat */
 var nrOn=false,nrRate=4,nrHeld=new Map();
-function nrStart(i,vel){var sd=stepDur()*4/nrRate,next=ctx.currentTime;var job={i:i,vel:vel,next:next,timer:null};
+function nrStart(i,vel){if(typeof lcPad==='function')lcPad(i,vel);var sd=stepDur()*4/nrRate,next=ctx.currentTime;var job={i:i,vel:vel,next:next,timer:null};
   job.timer=setInterval(function(){var now=ctx.currentTime;while(job.next<now+0.08){var semi=keysMode?keySemi(i):0,pi=keysMode?padSel:i;trigPad(pi,job.vel,job.next,semi);(function(tt){setTimeout(function(){recPad(pi,job.vel,semi);},Math.max(0,(tt-now)*1000));})(job.next);job.next+=sd;}},20);
   nrHeld.set(i,job);}
 function nrStop(i){var j=nrHeld.get(i);if(j){clearInterval(j.timer);nrHeld.delete(i);}}

@@ -133,7 +133,7 @@ function tsUse(c,into){var pl=tsPlan(c);if(!pl||pl.ident)return null;var b=TS.ca
   if(!b){tsKick();if(!offlineRender&&Date.now()-TS.said>8000){TS.said=Date.now();toast('Preparing stretched audio… it plays unchanged until ready.',1800);}return null;}
   tsTouch(pl.key);return {b:b,dur:pl.dur,into:tsFT(c)?tsOutAt(pl,into/stepDur()):into};}
 function tsTouch(k){var i=TS.lru.indexOf(k);if(i>=0)TS.lru.splice(i,1);TS.lru.push(k);}
-function tsWanted(){var w={};daw.clips.forEach(function(c){if(!tsActive(c))return;var p=tsPlan(c);if(p&&!p.ident)w[p.key]={c:c,p:p};});return w;}
+function tsWanted(){var w={};(typeof lcAudClips==='function'?daw.clips.concat(lcAudClips()):daw.clips).forEach(function(c){if(!tsActive(c))return;var p=tsPlan(c);if(p&&!p.ident)w[p.key]={c:c,p:p};});return w;}
 function tsPending(){var w=tsWanted();return Object.keys(w).some(function(k){return !TS.cache[k];});}
 function tsKick(){if(offlineRender)return;var w=tsWanted();
   Object.keys(w).forEach(function(k){if(TS.cache[k]||(TS.job&&TS.job.key===k)||TS.q.some(function(j){return j.key===k;}))return;TS.q.push({key:k,c:w[k].c,p:w[k].p});});

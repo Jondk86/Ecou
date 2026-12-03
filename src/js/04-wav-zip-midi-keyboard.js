@@ -49,7 +49,7 @@ function saveWav(bytes,base){
 /* ---------- MIDI ---------- */
 var bend=0;
 function onMidi(e){
-  var d=e.data;if(stMidi(d))return;var st=d[0]&0xf0,a=d[1],b=d[2];
+  var d=e.data;if(typeof lcMidi==='function'&&lcMidi(d))return;if(stMidi(d))return;var st=d[0]&0xf0,a=d[1],b=d[2];
   if((d[0]&15)===9){if(st===0x90&&b>0)trigPad(((a-36)%16+16)%16,0.2+0.8*b/127);return;}
   if(st===0x90&&b>0)noteOn('m'+a,a,0.15+0.85*b/127);
   else if(st===0x80||(st===0x90&&b===0))noteOff('m'+a);

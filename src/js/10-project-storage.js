@@ -15,7 +15,7 @@ function serialize(){
     amp:{model:ampModel,cab:cabCustom?bid(cabCustom):null,match:FX.match?FX.match.target:null,ref:matchRef},
     pads:pads.map(function(p){return {name:p.name,cls:p.cls,level:p.level,tune:p.tune,decay:p.decay,pan:p.pan,choke:p.choke,buf:bid(p.buf),vb:p.vb&&p.vb.length?p.vb.map(bid):null,cap:p.buf&&(p.buf._cap||p.buf._slc)?1:0};}),
     patterns:patterns.map(function(pt){return {name:pt.name,len:pt.len,drums:pt.drums.map(function(a){return a.map(function(x){return x?(typeof x==='number'?x:1):0;});}),notes:pt.notes,locks:pt.locks||{}};}),song:song,curPat:curPat,garage:garSave()};
-  data.mix={rAm:!!MIX.rAm,rBm:!!MIX.rBm,tgt:MIX.tgt,custom:MIX.custom,match:!!MIX.match};data.sections=secSave();try{data.sm=smSave();}catch(e){}data.shelf=shelfSave(bid);data.vmLib=VM.lib.slice();try{data.course=lnLoad();}catch(e){}
+  data.mix={rAm:!!MIX.rAm,rBm:!!MIX.rBm,tgt:MIX.tgt,custom:MIX.custom,match:!!MIX.match};data.sections=secSave();try{data.launch=lcSave(bid);}catch(e){}try{data.sm=smSave();}catch(e){}data.shelf=shelfSave(bid);data.vmLib=VM.lib.slice();try{data.course=lnLoad();}catch(e){}
   return {data:data,bufs:bufs};
 }
 /* convolvers need buffers at the context's sample rate; phones switch rate (speaker 48 kHz, Bluetooth 44.1/16 kHz) between sessions */
@@ -45,7 +45,7 @@ function loadProjectData(data,bufs){if(ctx)setTimeout(function(){try{sndWait();}
   selTrack=data.selTrack&&tracks[data.selTrack]&&tracks[data.selTrack].kind==='keys'?data.selTrack:1;songSel=selTrack;loadSound(selTrack);
   ensureSp();spatialOn=!!(data.spatial&&data.spatial.on);$('#spOn').checked=spatialOn;spRoute();renderSpUI();
   if(data.amp){cabCustom=data.amp.cab!=null?fitRate(gb(data.amp.cab)):null;matchRef=data.amp.ref||'';if(data.amp.match&&FX.match)FX.match.target=data.amp.match.slice();setAmpModel(data.amp.model||'crunch');if(cabCustom){FX.amp.cab.buffer=cabCustom;FX.amp.cabWet.gain.value=1;FX.amp.cabDry.gain.value=0;cabName='Captured cabinet';}applyMatch();}
-  dawLoad(data.daw,gb);secLoad(data.sections);fmBank=Array.isArray(data.fmBank)?data.fmBank.map(function(p){return FMC.clamp(p.slice());}):null;renderFm1Routes();mqReset();if(Array.isArray(data.mq)&&data.mq.length===6)MQG=data.mq.map(Number);if(Array.isArray(data.mqf)&&data.mqf.length===6)MQF=data.mqf.map(Number);if(Array.isArray(data.mqq)&&data.mqq.length===6)MQQ=data.mqq.map(Number);applyMasterEq();renderMqUI();
+  dawLoad(data.daw,gb);secLoad(data.sections);try{lcLoadData(data.launch,gb);}catch(e){errLog.push('launch: '+e.message);}fmBank=Array.isArray(data.fmBank)?data.fmBank.map(function(p){return FMC.clamp(p.slice());}):null;renderFm1Routes();mqReset();if(Array.isArray(data.mq)&&data.mq.length===6)MQG=data.mq.map(Number);if(Array.isArray(data.mqf)&&data.mqf.length===6)MQF=data.mqf.map(Number);if(Array.isArray(data.mqq)&&data.mqq.length===6)MQQ=data.mqq.map(Number);applyMasterEq();renderMqUI();
   try{garLoad(data.garage);}catch(e){}
   try{shelfLoad(data.shelf,gb);}catch(e){errLog.push('shelf: '+e.message);}
   try{if(data.course)lnMerge(data.course);}catch(e){}
@@ -65,7 +65,7 @@ function resetProject(){
   selTrack=1;songSel=1;loadSound(1);SHELF=[];ensureSp();spatialOn=false;$('#spOn').checked=false;spRoute();renderSpUI();
   cabCustom=null;matchRef='';if(FX.match)FX.match.target=TMF.map(function(){return 0;});setAmpModel('crunch');applyMatch();
   try{garLoad({});}catch(e){}
-  applyMix();$('#padFx').checked=true;dawLoad(null);secLoad(null);autoPreview();mqReset();applyMasterEq();renderMqUI();
+  applyMix();$('#padFx').checked=true;dawLoad(null);secLoad(null);try{lcLoadData(null);}catch(e){}autoPreview();mqReset();applyMasterEq();renderMqUI();
   project={id:null,name:'Untitled beat'};
   buildFxUI();routeFX();renderPads();selectPad(0);renderPatSegs();renderTrackSegs();renderMixer();paintSteps();drawRoll();updTransportUI();
   $('#projName').value=project.name;dirty=false;$('#saveState').textContent='New project';setTimeout(histReset,0);

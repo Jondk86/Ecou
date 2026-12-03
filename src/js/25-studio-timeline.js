@@ -34,7 +34,7 @@ function startAudioClip(c,when,into){
   var rec={src:src,g:g,end:end};(arrCtx.srcs||(arrCtx.srcs=[])).push(rec);
   src.onended=function(){try{g.disconnect();}catch(e){}};
 }
-function arrStep(g,t){
+function arrStep(g,t){if(typeof lcStep==='function'&&lcStep(g,t))return;
   var sd=tmSd(g);
   for(var ci=0;ci<daw.clips.length;ci++){var c=daw.clips[ci];if(c.mute)continue;
     if(c.type==='pat'){
@@ -87,7 +87,7 @@ function fxStateAt(g,t){if(!PF)return;Object.keys(pfHeld).forEach(function(k){if
   (daw.fx||[]).forEach(function(x){if(!pfUser[x.id]&&x.s<g&&x.e>g)pfOn(x.id,x.a||1,t);});}
 function fxOffAll(){if(!PF||(seq.on&&seq.mode==='arrange'))return;Object.keys(pfHeld).forEach(function(k){if(!pfUser[k])pfOff(k);});}
 function fxFaderUI(){var el=document.getElementById('pfFader'),o=document.getElementById('pfFo');if(!el)return;el.value=pfFader;if(o)o.textContent=Math.abs(pfFader)<0.03?'open':(pfFader<0?'low-pass '+Math.round(-pfFader*100)+'%':'high-pass '+Math.round(pfFader*100)+'%');}
-function arrStartClipsAt(g,t){var sd=stepDur();daw.clips.forEach(function(c){if(c.type==='aud'&&!c.mute&&c.s<g&&clipEnd(c)>g)startAudioClip(c,t,(g-c.s)*sd);});}
+function arrStartClipsAt(g,t){if(typeof lcOwn==='function'&&lcOwn())return;var sd=stepDur();daw.clips.forEach(function(c){if(c.type==='aud'&&!c.mute&&c.s<g&&clipEnd(c)>g)startAudioClip(c,t,(g-c.s)*sd);});}
 function arrCutAt(tj){arr.srcs=arr.srcs.filter(function(r){if(r.end<=tj)return r.end>ctx.currentTime;try{r.g.gain.cancelScheduledValues(tj);r.g.gain.setTargetAtTime(0,tj,0.004);r.src.stop(tj+0.04);}catch(e){}return false;});}
 function arrBegin(){arr.jump=null;
   var sd=stepDur(),pre=arr.pre||0,g=Math.max(0,Math.floor(daw.play+1e-6));arr.pre=0;
@@ -166,7 +166,7 @@ function removeTrack(i){
   var t=tracks[i];if(!t||i<4)return;
   if(seq.on)transportStop();patterns.forEach(function(pt){if(pt.notes.length>i)pt.notes.splice(i,1);});if(selTrack===i){selTrack=1;loadSound(1);}if(songSel>=i)songSel=1;
   if(t.n){try{t.n.out.disconnect();t.n.sr.disconnect();t.n.sd.disconnect();t.n.ar.disconnect();t.n.ad.disconnect();}catch(e){}}
-  daw.clips=daw.clips.filter(function(c){return c.ti!==i;});daw.clips.forEach(function(c){if(c.ti>i)c.ti--;});
+  if(typeof lcTrackRemoved==='function')lcTrackRemoved(i);daw.clips=daw.clips.filter(function(c){return c.ti!==i;});daw.clips.forEach(function(c){if(c.ti>i)c.ti--;});
   if(t.n&&t.n.insN)insTear(t.n);mxKeyRemap(i);alTrackRemoved(i);tracks.splice(i,1);if(daw.lane>=tracks.length)daw.lane=tracks.length-1;if(typeof spSel!=='undefined'&&spSel>=tracks.length)spSel=0;
   daw.sel=null;tracks.forEach(function(x,j){trackRoute(j);});insRebuildAll();if(mxSel!=null&&mxSel!=='rA'&&mxSel!=='rB'&&mxSel!=='mst'&&!tracks[+mxSel])mxSel=null;
   renderMixer();renderSpUI();renderTrackSegs();renderDawHeads();renderInsp();dawNeed=true;markDirty();

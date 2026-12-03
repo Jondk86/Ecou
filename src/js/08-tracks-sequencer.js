@@ -121,10 +121,10 @@ function noteOn(key,midi,vel){
   if(voices.size>=12)noteOff(voices.keys().next().value);
   var S0=soundOf(selTrack),from=null;if(S0&&S0.mono>=0.5){var pv=null;Array.from(voices.keys()).forEach(function(k){var o=voices.get(k);if(o&&o.ti===selTrack){pv=o;noteOff(k);}});if(pv)from=pv.freq;}
   var v=makeVoice(selTrack,midi,vel,ctx.currentTime,from);if(!v)return;
-  voices.set(key,v);markKey(midi,true);recNoteOn(key,midi,vel);
+  voices.set(key,v);markKey(midi,true);recNoteOn(key,midi,vel);if(typeof lcNote==='function')lcNote(1,midi,vel);
 }
 function noteOff(key){
-  var v=voices.get(key);if(!v)return;voices.delete(key);releaseVoice(v,ctx.currentTime);recNoteOff(key);
+  var v=voices.get(key);if(!v)return;voices.delete(key);releaseVoice(v,ctx.currentTime);recNoteOff(key);if(typeof lcNote==='function')lcNote(0,v.midi,0);
   var still=false;voices.forEach(function(o){if(o.midi===v.midi)still=true;});if(!still)markKey(v.midi,false);
 }
 function playNote(ti,midi,vel,t,dur){var S=soundOf(ti),from=null;if(S&&S.mono>=0.5){var pv=monoLast[ti];if(pv&&pv.t0<t&&pv.t1>=t-0.02){from=pv.freq;if(pv.t1>t)releaseVoice(pv,t);}}var v=makeVoice(ti,midi,vel,t,from);if(!v)return;svoices.push(v);releaseVoice(v,t+dur);if(S&&S.mono>=0.5)monoLast[ti]=v;}
@@ -253,7 +253,7 @@ function recNoteOff(key){
   noteArr(pt,r.ti).push({s:Math.round(s*100)/100,l:Math.round(l*100)/100,m:r.m,v:Math.round(r.v*100)/100});markDirty();drawRoll();renderPatSegs();
 }
 function recFlush(){Array.from(recPend.keys()).forEach(recNoteOff);}
-function recPad(i,vel,semi){if(!seq.on||!seq.rec)return;if(seq.mode==='loops'){llRecPad(i,vel==null?0.8:vel);return;}if(seq.mode==='arrange'){var tg=jamTarget(0,recPosArr());if(!tg)return;var pj=patterns[tg.p],sj=Math.round(tg.s)%pj.len;pj.drums[i][sj]=vel?Math.round(clamp(vel,0.05,1)*100)/100:true;if(semi){pj.locks=pj.locks||{};pj.locks[i+':'+sj]={p:semi,l:1,r:1};}markDirty();if(tg.p===curPat){paintSteps();renderPadDots();}return;}var pt=patterns[seq.audPat],s=Math.round(recPos())%pt.len;pt.drums[i][s]=vel?Math.round(clamp(vel,0.05,1)*100)/100:true;if(semi){pt.locks=pt.locks||{};pt.locks[i+':'+s]={p:semi,l:1,r:1};}markDirty();if(seq.audPat===curPat){paintSteps();renderPadDots();}}
+function recPad(i,vel,semi){if(typeof lcPad==='function')lcPad(i,vel);if(!seq.on||!seq.rec)return;if(seq.mode==='loops'){llRecPad(i,vel==null?0.8:vel);return;}if(seq.mode==='arrange'){var tg=jamTarget(0,recPosArr());if(!tg)return;var pj=patterns[tg.p],sj=Math.round(tg.s)%pj.len;pj.drums[i][sj]=vel?Math.round(clamp(vel,0.05,1)*100)/100:true;if(semi){pj.locks=pj.locks||{};pj.locks[i+':'+sj]={p:semi,l:1,r:1};}markDirty();if(tg.p===curPat){paintSteps();renderPadDots();}return;}var pt=patterns[seq.audPat],s=Math.round(recPos())%pt.len;pt.drums[i][s]=vel?Math.round(clamp(vel,0.05,1)*100)/100:true;if(semi){pt.locks=pt.locks||{};pt.locks[i+':'+s]={p:semi,l:1,r:1};}markDirty();if(seq.audPat===curPat){paintSteps();renderPadDots();}}
 /* pattern UI */
 function setPattern(i){curPat=i;var pt=patterns[i];page=Math.min(page,pt.len/16-1);bindPads();renderPatSegs();renderPads();if(pads[padSel])selectPad(padSel);paintSteps();drawRoll();}
 function renderPatSegs(){
