@@ -22,7 +22,7 @@
 .br-knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .br-knobs label{display:flex;flex-direction:column;gap:4px;font-size:12px}
 #dawHeads .lhx{display:none}
-@media (min-width:900px){
+@media (min-width:900px) and (pointer:fine){
   body.br-on #kbwrap{display:none!important}
   body.br-on #t-daw.active{display:grid;max-width:none;grid-template-columns:270px minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto var(--brTl,360px) var(--brEd,220px);gap:8px 10px;align-items:stretch}
   body.br-on #t-daw>*{grid-column:2 / 4}

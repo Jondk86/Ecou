@@ -178,7 +178,7 @@ function initBandRoom(){var tab=$('#t-daw');if(!tab)return;
   if(tc)tc.addEventListener('click',function(){if(brIsOpen())setTimeout(brFit,60);});
   setInterval(function(){if(!$('#brCard')||$('#brCard').hidden)return;var rec=!!arr.rec,pl=!!seq.on;if(rec!==BRM._r||pl!==BRM._p){BRM._r=rec;BRM._p=pl;if(!rec&&BRM.keepOff!=null)brAfter();else brRender();}},250);}
 /* desktop tracks view: timeline gets every pixel between the transport bar and a ~30 % editor, so nothing needs scrolling */
-function brFit(){var t=$('#t-daw');if(!t)return;var desk=document.body.classList.contains('br-on')&&innerWidth>=900,fine=desk&&window.matchMedia&&matchMedia('(pointer:fine)').matches;DLH=fine?40:64;var side=$('#brSide');
+function brFit(){var t=$('#t-daw');if(!t)return;var desk=document.body.classList.contains('br-on')&&innerWidth>=900&&!!(window.matchMedia&&matchMedia('(pointer:fine)').matches),fine=desk;DLH=fine?40:64;var side=$('#brSide');
   if(!desk){t.style.removeProperty('--brTl');t.style.removeProperty('--brEd');t.style.removeProperty('--brSideH');if(side)side.style.gridRow='';}
   else{var m=$('main');if(m)m.scrollTop=0;var nav=$('[data-nav="home"]'),nb=nav?nav.getBoundingClientRect().top:innerHeight,top=t.getBoundingClientRect().top,bar=t.querySelector('#t-daw>.card:not(#dawInsp):not(#brMixEd)'),bh=bar?bar.offsetHeight:0,
     ed=Math.round(innerHeight*(fine?0.2:0.28)),tl=Math.max(180,Math.floor(nb-top-bh-ed-24));t.style.setProperty('--brTl',tl+'px');t.style.setProperty('--brEd',ed+'px');

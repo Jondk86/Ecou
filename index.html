@@ -1075,7 +1075,7 @@ body.stage-on #hpSheet{z-index:2147483600!important;position:fixed}
 .br-knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .br-knobs label{display:flex;flex-direction:column;gap:4px;font-size:12px}
 #dawHeads .lhx{display:none}
-@media (min-width:900px){
+@media (min-width:900px) and (pointer:fine){
   body.br-on #kbwrap{display:none!important}
   body.br-on #t-daw.active{display:grid;max-width:none;grid-template-columns:270px minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto var(--brTl,360px) var(--brEd,220px);gap:8px 10px;align-items:stretch}
   body.br-on #t-daw>*{grid-column:2 / 4}
@@ -10419,7 +10419,7 @@ function initBandRoom(){var tab=$('#t-daw');if(!tab)return;
   if(tc)tc.addEventListener('click',function(){if(brIsOpen())setTimeout(brFit,60);});
   setInterval(function(){if(!$('#brCard')||$('#brCard').hidden)return;var rec=!!arr.rec,pl=!!seq.on;if(rec!==BRM._r||pl!==BRM._p){BRM._r=rec;BRM._p=pl;if(!rec&&BRM.keepOff!=null)brAfter();else brRender();}},250);}
 /* desktop tracks view: timeline gets every pixel between the transport bar and a ~30 % editor, so nothing needs scrolling */
-function brFit(){var t=$('#t-daw');if(!t)return;var desk=document.body.classList.contains('br-on')&&innerWidth>=900,fine=desk&&window.matchMedia&&matchMedia('(pointer:fine)').matches;DLH=fine?40:64;var side=$('#brSide');
+function brFit(){var t=$('#t-daw');if(!t)return;var desk=document.body.classList.contains('br-on')&&innerWidth>=900&&!!(window.matchMedia&&matchMedia('(pointer:fine)').matches),fine=desk;DLH=fine?40:64;var side=$('#brSide');
   if(!desk){t.style.removeProperty('--brTl');t.style.removeProperty('--brEd');t.style.removeProperty('--brSideH');if(side)side.style.gridRow='';}
   else{var m=$('main');if(m)m.scrollTop=0;var nav=$('[data-nav="home"]'),nb=nav?nav.getBoundingClientRect().top:innerHeight,top=t.getBoundingClientRect().top,bar=t.querySelector('#t-daw>.card:not(#dawInsp):not(#brMixEd)'),bh=bar?bar.offsetHeight:0,
     ed=Math.round(innerHeight*(fine?0.2:0.28)),tl=Math.max(180,Math.floor(nb-top-bh-ed-24));t.style.setProperty('--brTl',tl+'px');t.style.setProperty('--brEd',ed+'px');
@@ -11788,6 +11788,6 @@ $('#midiOn').addEventListener('click',midiConnect);
 $$('[data-exp]').forEach(function(b){b.addEventListener('click',function(){ensureAudio();var k=b.getAttribute('data-exp'),s=slots[k];if(!s.buf)return;saveWav(encodeWav([s.buf.getChannelData(0)],s.buf.sampleRate),'ecou-'+s.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-'+nname(ftom(s.root)));});});
 })();
 </script>
-<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="ed1f211695",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
+<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="163ea7efed",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
 </body>
 </html>
