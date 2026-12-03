@@ -38,7 +38,7 @@ var TABH={'t-home':'home','t-gar':'garage','t-cap':'capture','t-ins':'instrument
 function hideOverlayEls(name){if(name==='tab'){tabHide();return;}if(name==='score'){$('#scoreOv').hidden=true;$('#scoreInner').innerHTML='';}if(name==='take')$('#take').classList.remove('show');}
 function pushOverlay(name){overlay=name;try{if(location.hash!=='#'+name)location.hash=name;}catch(e){}}
 function closeOverlay(name){hideOverlayEls(name);if(overlay===name){overlay=null;try{if(location.hash==='#'+name)history.back();}catch(e){}}}
-function showTab(id,fromHash){if(!TABH[id])return;try{if(showTab.cur&&showTab.cur!==id)micTabSwitch(showTab.cur,id);}catch(e){}var tt=$('#toast');if(tt&&showTab.cur!==id){tt.classList.remove('show');}if(FLOW)FLOW.share=false;
+function showTab(id,fromHash){if(!TABH[id])return;try{garSheetClose();}catch(e){}try{if(showTab.cur&&showTab.cur!==id)micTabSwitch(showTab.cur,id);}catch(e){}var tt=$('#toast');if(tt&&showTab.cur!==id){tt.classList.remove('show');}if(FLOW)FLOW.share=false;
   $$('.tab').forEach(function(t){t.classList.toggle('active',t.id===id);});
   $('main').scrollTop=0;$('#kbwrap').hidden=id==='t-pad'||id==='t-home'||id==='t-fx';showTab.cur=id;var KBS=showTab.kb||(showTab.kb={});setKbCollapsed(id in KBS?KBS[id]:(id==='t-daw'||id==='t-song'||id==='t-fx'));
   if(id==='t-song'){renderSongUI();drawRoll();}if(id==='t-pad'){paintSteps();updJam();}if(id==='t-daw')dawShown();if(id==='t-home')homeShown();document.body.classList.toggle('on-gar',id==='t-gar');if(id==='t-gar')garShown();else if(GAR.apOn>=0)garApStop();navSync();
@@ -56,11 +56,11 @@ var NAV5={sub:{play:'inst',sound:'t-cap',song:'t-song',mix:'t-fx'},
 var FLOW={share:false,steps:['Capture','Transform','Play','Create','Produce','Share']};
 function navCur(){var id=showTab.cur||'t-pad';if(id==='t-gar'){var v=GAR.view;return v==='tracks'?'song':'play';}return NAV5.of[id]||'play';}
 function subCur(){var id=showTab.cur||'t-pad';if(id==='t-fx')return DOC&&DOC.view?'doctor':'t-fx';if(id==='t-gar')return GAR.view==='tracks'?'tracks':GAR.view==='loops'?'loops':'inst';return id==='t-pad'?'pads':id;}
-function subGo(k){if(k==='doctor'||k==='t-fx'){docShow(k==='doctor');showTab('t-fx');return;}if(k==='pads'){showTab('t-pad');return;}
+function subGo(k){try{garSheetClose();}catch(e){}if(k==='doctor'||k==='t-fx'){docShow(k==='doctor');showTab('t-fx');return;}if(k==='pads'){showTab('t-pad');return;}
   if(k==='loops'||k==='tracks'){GAR.view=k;if(showTab.cur==='t-gar')garView(k);else showTab('t-gar');return;}
   if(k==='inst'){if(GAR.inst&&!(showTab.cur==='t-gar'&&GAR.view==='play')){GAR.view='play';GAR.surf=true;if(showTab.cur==='t-gar')garView('play');else showTab('t-gar');}else{GAR.view='sounds';if(showTab.cur==='t-gar')garView('sounds');else showTab('t-gar');}return;}
   showTab(k);}
-function navGo(n){if(n==='home'){showTab('t-home');return;}
+function navGo(n){try{garSheetClose();}catch(e){}if(n==='home'){showTab('t-home');return;}
   if(n==='mix'){subGo(NAV5.sub.mix||'t-fx');return;}subGo(NAV5.sub[n]);}
 function flowCur(){if(FLOW.share||$('#take').classList.contains('show')||!$('#scoreOv').hidden)return 5;var n=navCur(),id=showTab.cur;
   return n==='home'||id==='t-cap'?0:n==='sound'?1:n==='play'?2:n==='song'?3:4;}

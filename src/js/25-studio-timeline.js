@@ -199,7 +199,7 @@ var RECBIN=512,recMet={on:false,t:0,lv:0};
 function recFeed(R,c){var l=c.l,r=c.r,n=l.length,bl=R.bL,br=R.bR,k=R.bN,ml=0,mr=0;if(R.pkF0==null)R.pkF0=c.f;
   for(var i=0;i<n;i++){var a=l[i]<0?-l[i]:l[i],b=r[i]<0?-r[i]:r[i];if(a>bl)bl=a;if(b>br)br=b;if(a>ml)ml=a;if(b>mr)mr=b;if(++k>=RECBIN){R.pkL.push(bl);R.pkR.push(br);bl=br=0;k=0;}}
   R.bL=bl;R.bR=br;R.bN=k;var m=Math.max(ml,mr);if(m>R.lvl)R.lvl=m;}
-function recPk(R,ch,i){return ch==='R'?R.pkR[i]:ch==='LR'?Math.max(R.pkL[i],R.pkR[i]):R.pkL[i];}
+function recPk(R,ch,i){return ch==='R'?R.pkR[i]:ch==='LR'||ch==='M'?Math.max(R.pkL[i],R.pkR[i]):R.pkL[i];}
 function recMeterStart(){recMet.lv=0;['#dawLvl','#garLvl'].forEach(function(q){var e=$(q);if(e)e.hidden=false;});var gw=$('#garRecWave');if(gw)gw.hidden=false;if(!recMet.on){recMet.on=true;requestAnimationFrame(recMeterTick);}}
 function recMeterTick(ts){var R=arr.rec;
   if(!R){recMet.on=false;['#dawLvl','#garLvl'].forEach(function(q){var e=$(q);if(e)e.hidden=true;});return;}
@@ -255,10 +255,11 @@ function arrRecFinish(tStop){
   /* stopped during (or right after) the count-in: keep what the microphone already heard instead of throwing the take away */
   if(R.chunks.length&&(R.tStart==null||tStop<=R.tStart+0.05)){var tA=R.chunks[0].f/sr-R.lat;if(tStop-tA>=0.3){R.tStart=tA;if(R.gStart==null)R.gStart=arr.startG||0;R.cyc=null;R.early=true;}}
   if(!R.chunks.length||R.tStart==null||tStop<=R.tStart+0.05){toast('Nothing was recorded — the take was stopped before the microphone heard anything. Tap record and sing for at least a second.',3600);dawNeed=true;try{renderInsp();garReAud();}catch(e){}return;}
+  var MS=null;function monoSum(){if(!MS){MS=new Float32Array(total);for(var q=0;q<total;q++)MS[q]=0.5*(L[q]+Rr[q]);}return MS;}
   var F0=R.chunks[0].f,last=R.chunks[R.chunks.length-1],total=last.f+last.l.length-F0,L=new Float32Array(total),Rr=new Float32Array(total);
   R.chunks.forEach(function(c){var o=c.f-F0;if(o<0||o+c.l.length>total)return;L.set(c.l,o);Rr.set(c.r,o);});
   /* build a buffer of n samples whose sample 0 is audio time t0; only audio between tMin and tMax is kept */
-  function slice(t0,n,ch,tMin,tMax){var i0=Math.round((t0+R.lat)*sr)-F0,j0=Math.round((tMin+R.lat)*sr)-F0,j1=Math.round((tMax+R.lat)*sr)-F0,srcs=ch==='LR'?[L,Rr]:[ch==='R'?Rr:L];
+  function slice(t0,n,ch,tMin,tMax){var i0=Math.round((t0+R.lat)*sr)-F0,j0=Math.round((tMin+R.lat)*sr)-F0,j1=Math.round((tMax+R.lat)*sr)-F0,srcs=ch==='LR'?[L,Rr]:ch==='M'?[monoSum()]:[ch==='R'?Rr:L];
     var b=ctx.createBuffer(srcs.length,Math.max(1,n),sr);srcs.forEach(function(src,ci){var d=b.getChannelData(ci);for(var i=0;i<n;i++){var j=i0+i;if(j>=j0&&j<j1&&j>=0&&j<total)d[i]=src[j];}});return b;}
   var made=0,cyc=R.cyc||[{t:R.tStart,g:R.gStart}],looped=cyc.length>1||daw.loop.on;
   R.tracks.forEach(function(ti){var t=tracks[ti];if(!t)return;var ch=t.inCh||'L',stamp=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});

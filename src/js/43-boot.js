@@ -1,3 +1,4 @@
+try{initBandRoom();}catch(e){errLog.push('bandroom: '+e.message);}
 try{initLearn();}catch(e){errLog.push('learn: '+e.message);}
 (function(){var h=(location.hash||'').slice(1);for(var k in TABH)if(TABH[k]===h){showTab(k,true);}})();
 $('#midiOn').addEventListener('click',midiConnect);

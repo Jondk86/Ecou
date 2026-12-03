@@ -62,15 +62,22 @@ function micWithDev(c,id){if(!id)return c;var cc=Object.assign({},c);cc.audio=Ob
   function en(){return md.enumerateDevices?md.enumerateDevices().catch(function(){return [];}):Promise.resolve([]);}
   function track(st){openStreams.add(st);st.getAudioTracks().forEach(function(t){if(BTRE.test(t.label||''))MICBT.used=true;});
     st.getTracks().forEach(function(t){t.addEventListener('ended',function(){if(!st.getTracks().some(function(x){return x.readyState==='live';}))openStreams.delete(st);updMic();});});updMic();return st;}
+  /* a chosen input that is gone (unplugged, renamed): open the default input instead, say so, refresh the pickers */
+  function strip(c){var cc=Object.assign({},c);cc.audio=Object.assign({},c.audio===true?{}:c.audio);delete cc.audio.deviceId;return cc;}
+  function lost(id,c){return function(e){var n=e&&e.name;if(n!=='OverconstrainedError'&&n!=='NotFoundError'&&n!=='ConstraintNotSatisfiedError')throw e;inputLost(id);var c2=strip(c);
+    return en().then(function(l){var p=micPick((l||[]).filter(function(d){return d.deviceId!==id;}));return gum(micWithDev(c2,p&&p!==id?p:null));}).catch(function(){return gum(c2);}).then(track);};}
   md.getUserMedia=function(c){if(!(c&&c.audio))return gum(c);
-    if(audioInId)return gum(micWithDev(c,audioInId)).then(track);   /* the user's own pick in the input picker always wins */
-    if(typeof c.audio==='object'&&c.audio.deviceId)return gum(c).then(track);
+    if(typeof c.audio==='object'&&c.audio.deviceId){var di=c.audio.deviceId,id=typeof di==='object'?(di.exact||di.ideal):di;return gum(c).then(track,lost(id,c));}   /* an explicit pick for this recording */
+    if(audioInId)return gum(micWithDev(c,audioInId)).then(track,lost(audioInId,c));   /* the user's own pick in the input picker */
     return en().then(function(l){btScan(l);var id=micPick(l);
       return gum(micWithDev(c,id)).then(function(st){if(id)return st;
         /* first open (labels were hidden): if the browser handed us a headset mic and a built-in one exists, swap */
         return en().then(function(l2){btScan(l2);var id2=micPick(l2),tr=st.getAudioTracks()[0];
           if(id2&&tr&&BTRE.test(tr.label||'')){st.getTracks().forEach(function(t){t.stop();});return gum(micWithDev(c,id2));}return st;});});
     }).then(track);};})();
+function inputLost(id){if(id&&audioInId===id){audioInId='';try{localStorage.removeItem('ecou.audioIn');}catch(e){}}
+  var d=null;try{d=(BRM.devs||[]).filter(function(x){return x.deviceId===id;})[0];}catch(e){}
+  toast('The chosen input'+(d&&d.label?' ('+d.label+')':'')+' is not available (unplugged?). Using the default input instead.',4200);try{brInputLost(id);}catch(e){}}
 window.__micOpen=function(){var n=0;openStreams.forEach(function(st){st.getAudioTracks().forEach(function(t){if(t.readyState==='live')n++;});});return n;};
 /* live-monitor hint: Bluetooth audio adds ~200 ms, so monitoring yourself through it is unusable */
 function btMonHint(){var md=navigator.mediaDevices;if(MICBT.hint||!md||!md.enumerateDevices)return;md.enumerateDevices().then(function(l){btScan(l);
@@ -90,7 +97,7 @@ function sndRestore(){if(micLive())releaseMics();
 /* tab switch: finish short takes that belong to the page you are leaving and drop every stream nobody owns */
 function micTabSwitch(from,to){if(from===to)return;
   try{if(capture&&capture.target!=='IDEA')stopCapture();}catch(e){}try{if(ECHO.rec&&from==='t-home')echoStop();}catch(e){}
-  var TL={'t-gar':1,'t-daw':1,'t-song':1};try{if(arr.rec&&!(TL[from]&&TL[to]))transportStop();}catch(e){}
+  try{if(BRM.tun)brTunerStop();}catch(e){}var TL={'t-gar':1,'t-daw':1,'t-song':1};try{if(arr.rec&&!(TL[from]&&TL[to]))transportStop();}catch(e){}
   setTimeout(micSweep,0);}
 function micSweep(){var keep=[arr.rec&&arr.rec.stream,live&&live.stream,capture&&capture.stream].filter(Boolean);
   openStreams.forEach(function(st){if(keep.indexOf(st)<0&&!st._keep){st.getTracks().forEach(function(t){t.stop();});openStreams.delete(st);}});updMic();}

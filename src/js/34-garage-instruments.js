@@ -221,8 +221,9 @@ var GSVG={play:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l1
   trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',drum:'<svg viewBox="0 0 24 24" aria-hidden="true">'+GICON.drummer+'</svg>'};
 
 /* ---------- bottom sheet ---------- */
-function garSheet(title,html,bind){var s=$('#garSheet');$('#garSheetT').textContent=title;$('#garSheetB').innerHTML=html;s.hidden=false;if(bind)bind($('#garSheetB'));var f=s.querySelector('#garSheetB button, #garSheetB input');if(f)f.focus();}
-function garSheetClose(){$('#garSheet').hidden=true;}
+function garSheet(title,html,bind){var s=$('#garSheet');/* the sheet stops above the bottom nav: navigating stays possible and closes it (navGo/subGo/showTab) */var nv=document.querySelector('nav[role=tablist]');s.style.bottom=nv&&nv.offsetHeight?nv.offsetHeight+'px':'';var sn=$('#subnav');s.style.top=sn&&sn.offsetParent?Math.max(0,Math.round(sn.getBoundingClientRect().bottom/(parseFloat(document.documentElement.style.zoom)||1)))+'px':'';$('#garSheetT').textContent=title;$('#garSheetB').innerHTML=html;s.hidden=false;if(bind)bind($('#garSheetB'));var f=s.querySelector('#garSheetB button, #garSheetB input');if(f)f.focus();}
+var garLpCancel=function(){};
+function garSheetClose(){try{garLpCancel();}catch(e){}var s=$('#garSheet');if(!s)return;if(!s.hidden)s.hidden=true;}
 
 /* ---------- instrument browser ---------- */
 var GBR=[['Jam with a band',['band']],['Play an instrument',['skeys','keys','gtr','bass']],['Drums',['drummer','sdrums','kit']],['Record and create',['vocal','audio','sampler','loops','score']]];
