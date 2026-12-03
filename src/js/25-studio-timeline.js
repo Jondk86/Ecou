@@ -20,7 +20,7 @@ var arr={g:0,next:0,tl0:0,g0:0,anchors:[{t:0,g:0}],srcs:[],rec:null,end:0,startG
 var arrCtx=arr;
 function tlAt(g){if(daw.tmap&&g>arrCtx.g0){var t=arrCtx.tl0,f=Math.floor(g);for(var x=arrCtx.g0;x<f;x++)t+=tmSd(x);return t+(g-f)*tmSd(f);}return arrCtx.tl0+(g-arrCtx.g0)*stepDur();}
 function startAudioClip(c,when,into){
-  if(roSkip(c.ti))return;var b=abuf[c.buf],tr=tracks[c.ti];if(!b||!tr||!tr.n||c.mute)return;
+  if(roSkip(c.ti))return;var b=cfxBufOf(c),tr=tracks[c.ti];if(!b||!tr||!tr.n||c.mute)return;
   /* stretched/pitched clips play their rendered buffer (same buffer live and in every export); until it is ready, the original */
   var cd=c.dur,co=c.off,lp=c.loop,X=tsActive(c)?tsUse(c,into):null;if(X){b=X.b;cd=X.dur;co=0;lp=false;into=X.into;}else if(tsActive(c))into=into/stepDur()*tsSrcSd(c);
   var rem=cd-into;if(rem<=0.004)return;

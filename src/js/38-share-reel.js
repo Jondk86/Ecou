@@ -43,9 +43,12 @@ function stBuild(){if($('#stage'))return;var d=document.createElement('div');d.i
 function stOpen(from){stBuild();ensureAudio();ST.open=true;ST.from=from||'play';var el=$('#stage');el.hidden=false;el.style.setProperty('--z',STP.z);document.body.classList.add('stage-on');ST.last={};
   if(!bandRunning()&&!(seq.on&&seq.mode==='arrange')){var Lay=secLayout();if(Lay.length){var g=daw.play||0;ST.si=0;Lay.forEach(function(L,i){if(g>=L.s)ST.si=i;});}}
   var hs=$('#hpSheet');if(hs&&hs.parentNode!==el){ST.hpHome=[hs.parentNode,hs.nextSibling];el.appendChild(hs);}
-  stWake();try{var r=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;if(r&&r.catch)r.catch(function(){});}catch(e){}
+  stWake();try{var r=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;if(r&&r.then)r.then(stFsGuard,function(){});}catch(e){}
   cancelAnimationFrame(ST.raf);ST.raf=requestAnimationFrame(stTick);lpUI();
   if(lpHas()&&(bandRunning()||seq.on))lpStartAll(stGridT0());}
+/* the stage can close before its fullscreen request resolves: never leave a hidden stage fullscreen (it would swallow every tap, nav included) */
+function stFsGuard(){var f=document.fullscreenElement;if(f&&f.id==='stage'&&!ST.open&&document.exitFullscreen){try{document.exitFullscreen().catch(function(){});}catch(e){}}}
+document.addEventListener('fullscreenchange',stFsGuard);
 function stClose(){if(!ST.open)return;ST.open=false;ST.learn=null;var el=$('#stage');if(el){el.hidden=true;$('#stLearn').hidden=true;}document.body.classList.remove('stage-on');cancelAnimationFrame(ST.raf);var hs=$('#hpSheet');if(hs&&ST.hpHome){ST.hpHome[0].insertBefore(hs,ST.hpHome[1]);ST.hpHome=null;}
   stRepOff();if(ST.wl){try{ST.wl.release();}catch(e){}ST.wl=null;}try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});}catch(e){}
   lpStopAll();lpMicClose();if(typeof garUpd==='function')garUpd();}

@@ -9,7 +9,7 @@
    Position: automation lives at absolute song steps. Song › Sections rebuilds do not move it (documented limit, warning in the lane sheet). */
 var AL={rec:false,mode:'latch',snap:false,lanes:[],sel:null,clip:null,need:true,LH:64,tip:null,W:[],tilt:null,inB:false,lastSx:-1,lastPpx:-1};
 var AU=null,MAST={name:'Master',isM:1,auto:{},n:null};
-var AINS={eq:['lo','mid','hi','hp','lp'],comp:['thr'],dly:['mix','fb'],sat:['drive']};
+var AINS={eq:['lo','mid','hi','hp','lp'],comp:['thr'],dly:['mix','fb'],sat:['drive'],lofi:['tone','mix']};
 var AFIX=['vol','pan','rev','dly','mute','cut','res'],AFIXM=['mvol','mcut'];
 function aI(v){return v;}
 function dbN(v){return v<=0.001?0:clamp((20*Math.log10(v)+60)/61.6,0,1);}
@@ -35,7 +35,7 @@ function aInsDef(o,k){var m=/^i(\d+)\.(\w+)$/.exec(k);if(!m||!o.ins)return null;
   return {label:INSDEF[s.type].n+(j>0?' '+(j+1):'')+' '+R[0].toLowerCase(),toN:hz?function(v){return logN(v,a,b);}:function(v){return clamp((v-a)/(b-a),0,1);},fromN:hz?function(n){return nLog(n,a,b);}:function(n){return a+n*(b-a);},
     fmt:function(v){return u==='db'?dec(v,1)+' dB':hz?fHz(v):b<=1?fPct(v):dec(v,2);},nv:null,lin:!hz&&s.type!=='sat',base:function(){return s.p[pn];},
     map:s.type==='sat'?function(v){return dbg(v)/4;}:pn==='hp'?function(v){return v<=20.5?10:v;}:pn==='lp'?function(v){var ny=ctx.sampleRate/2;return v>=19900?ny:Math.min(v,ny);}:aI,
-    par:function(n){var x=n.insN&&n.insN[j];if(!x||!x.all)return null;return s.type==='eq'?(pn==='lo'?x.lo.gain:pn==='mid'?x.md.gain:pn==='hi'?x.hi.gain:pn==='hp'?x.hp.frequency:x.lp.frequency):s.type==='comp'?x.c.threshold:s.type==='dly'?(pn==='mix'?x.wet.gain:x.fb.gain):x.pre.gain;}};}
+    par:function(n){var x=n.insN&&n.insN[j];if(!x||!x.all)return null;return s.type==='eq'?(pn==='lo'?x.lo.gain:pn==='mid'?x.md.gain:pn==='hi'?x.hi.gain:pn==='hp'?x.hp.frequency:x.lp.frequency):s.type==='comp'?x.c.threshold:s.type==='dly'?(pn==='mix'?x.wet.gain:x.fb.gain):s.type==='lofi'?(pn==='mix'?x.wet.gain:x.tone.frequency):x.pre.gain;}};}
 function aDef(o,k){if(!o)return null;return o.isM?MDEF[k]||null:ADEF[k]||aInsDef(o,k);}
 function aParam(o,D){return D&&o&&o.n?D.par(o.n):null;}
 function aMap(D,v){return D.map?D.map(v):v;}
