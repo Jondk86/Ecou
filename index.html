@@ -3352,6 +3352,7 @@ var seq={src:'pattern',on:false,mode:'pattern',step:0,next:0,timer:null,songPos:
 function stepDur(){return 60/P.bpm.v/4;}
 function transportStart(mode){if(typeof bandRunning==='function'&&bandRunning())bandStop();
   if(!ensureAudio())return;if(seq.on)transportStop();
+  if(typeof sndPending==='function'&&sndPending()){var tok=seq.sndTok=(seq.sndTok||0)+1;seq.sndWait=true;sndWait().then(function(){if(seq.sndTok!==tok)return;seq.sndWait=false;if(!seq.on)transportStart(mode);});return;}
   if(mode)seq.mode=mode;seq.on=true;seq.songPos=0;
   if(seq.mode==='arrange'){arrBegin();seq.timer=setInterval(seqTick,25);seqTick();updTransportUI();return;}
   if(seq.mode==='song'&&!song.length)song=[curPat];
@@ -3359,7 +3360,7 @@ function transportStart(mode){if(typeof bandRunning==='function'&&bandRunning())
   if(seq.mode==='song'&&seq.pat!==curPat)setPattern(seq.pat);
   seq.timer=setInterval(seqTick,25);seqTick();updTransportUI();
 }
-function transportStop(){
+function transportStop(){seq.sndTok=(seq.sndTok||0)+1;seq.sndWait=false;
   if(seq.bounce){var w=wavRec;seq.bounce=false;wavRec=null;$('#bounceBtn').textContent='Export song (WAV)';toast('Export cancelled.');if(w&&w.onCancel)w.onCancel();}
   if(seq.mode==='arrange'&&ctx&&(seq.on||arr.rec))arrStopCleanup();
   if(seq.mode==='loops'&&seq.on)llStopped();
@@ -3370,7 +3371,7 @@ function transportStop(){
 }
 function prevPlaying(){try{return !!((typeof VT!=='undefined')&&(VT.au||VT.tp));}catch(e){return false;}}
 function prevStopAll(){try{VT.want=false;if(VT.au){vtStopAu();vtUI();vtNowUI(-1);if(typeof vmUI==='function')vmUI();}if(VT.tp)vtStopTP();}catch(e){}}
-function transportToggle(mode){if(!mode&&prevPlaying()&&!seq.on&&!bandRunning()){prevStopAll();return;}if(prevPlaying())prevStopAll();if(!mode&&$('#t-gar').classList.contains('active')){garPlay();return;}if(seq.on){transportStop();return;}if(!mode){var st=document.getElementById('t-daw');if(st&&st.classList.contains('active'))mode='arrange';else if(seq.src==='arrange')mode='arrange';else if(seq.mode==='arrange')mode='pattern';}transportStart(mode);}
+function transportToggle(mode){if(seq.sndWait&&!seq.on){transportStop();return;}if(!mode&&prevPlaying()&&!seq.on&&!bandRunning()){prevStopAll();return;}if(prevPlaying())prevStopAll();if(!mode&&$('#t-gar').classList.contains('active')){garPlay();return;}if(seq.on){transportStop();return;}if(!mode){var st=document.getElementById('t-daw');if(st&&st.classList.contains('active'))mode='arrange';else if(seq.src==='arrange')mode='arrange';else if(seq.mode==='arrange')mode='pattern';}transportStart(mode);}
 function seqTick(){
   if(seq.mode==='arrange'){arrTick();return;}
   if(seq.mode==='loops'){llTick();return;}
@@ -3680,7 +3681,7 @@ function serialize(){
 /* convolvers need buffers at the context's sample rate; phones switch rate (speaker 48 kHz, Bluetooth 44.1/16 kHz) between sessions */
 function fitRate(b){if(!b||b.sampleRate===ctx.sampleRate)return b;var r=ctx.sampleRate/b.sampleRate,n=Math.max(1,Math.round(b.length*r)),o=ctx.createBuffer(b.numberOfChannels,n,ctx.sampleRate);
   for(var c=0;c<b.numberOfChannels;c++){var s0=b.getChannelData(c),d=o.getChannelData(c),L=s0.length-1;for(var i=0;i<n;i++){var x=i/r,j=Math.floor(x),f=x-j;d[i]=j>=L?s0[L]:s0[j]*(1-f)+s0[j+1]*f;}}return o;}
-function loadProjectData(data,bufs){
+function loadProjectData(data,bufs){if(ctx)setTimeout(function(){try{sndWait();}catch(e){}},0);
   if(!ensureAudio())return;transportStop();if(!hist.keepBand)allOff();
   var B=[];bufs.forEach(function(b){try{if(!b||!b.chs||!b.chs.length||!b.chs[0].length)return;var ab=ctx.createBuffer(b.chs.length,b.chs[0].length,b.sr||ctx.sampleRate);b.chs.forEach(function(c,i){var d=ab.getChannelData(i);d.set(c);for(var k=0;k<d.length;k++){var v=d[k];if(!(v>-1e9&&v<1e9))d[k]=0;}});B[b.id]=ab;}catch(e){errLog.push('buffer '+b.id+': '+e.message);}});
   function gb(id){return id==null?null:(B[id]||null);}
@@ -3766,7 +3767,7 @@ function saveProject(auto){
   .then(function(){saving=false;});
 }
 function openProject(id){
-  return idbReq('projects','readonly',function(st){return st.get(id);}).then(function(rec){return rec?idbHydrate(rec):rec;}).then(function(rec){if(!rec){toast('Project not found.');return;}project.id=rec.id;try{loadProjectData(rec.data,rec.bufs);}catch(e){errLog.push('load: '+e.message+' '+((e.stack||'').split('\n')[1]||''));throw e;}$('#saveState').textContent='Opened '+rec.name;try{localStorage.setItem('ecou.last',rec.id);}catch(e){}$('#projList').hidden=true;$('#storeUse').hidden=true;toast('Opened “'+rec.name+'”.');}).catch(function(){toast('Couldn’t open the project.');});
+  return idbReq('projects','readonly',function(st){return st.get(id);}).then(function(rec){return rec?idbHydrate(rec):rec;}).then(function(rec){if(!rec){toast('Project not found.');return;}project.id=rec.id;try{loadProjectData(rec.data,rec.bufs);}catch(e){errLog.push('load: '+e.message+' '+((e.stack||'').split('\n')[1]||''));throw e;}$('#saveState').textContent='Opened '+rec.name;try{localStorage.setItem('ecou.last',rec.id);}catch(e){}$('#projList').hidden=true;$('#storeUse').hidden=true;var nm=rec.name;return sndWait().then(function(){toast('Opened “'+nm+'”.');});}).catch(function(){toast('Couldn’t open the project.');});
 }
 function listProjects(){
   var w=$('#projList');showStorageUse();
@@ -4340,6 +4341,8 @@ function scheduleSong(t0){
 function renderOffline(opts){
   opts=opts||{};
   /* stretched audio clips must be rendered (async, cached) before the offline graph is built: export == playback */
+  /* recorded instruments must be decoded first: never render a synthesized stand-in silently */
+  if(!opts.sndOk&&typeof sndPending==='function'&&sndPending()){return sndWait().then(function(){opts.sndOk=1;return renderOffline(opts);});}
   if(!opts.tsOk&&typeof tsPending==='function'&&tsPending()){return tsWait().then(function(){opts.tsOk=1;return renderOffline(opts);});}if(ctx)saveSound(selTrack);
   var src=opts.src||'song',sr=ctx.sampleRate,sd=stepDur(),steps=src==='arrange'?(opts.range?opts.range[1]-opts.range[0]:Math.ceil(arrEnd())):songOrder().reduce(function(a,pi){return a+patterns[pi].len;},0),dur=(src==='arrange'&&daw.tmap?(function(){var a=0,g0=opts.range?opts.range[0]:0;for(var g=g0;g<g0+steps;g++)a+=tmSd(g);return a;})():steps*sd)*1.02,tail=opts.tail||8,len=Math.ceil((dur+tail+0.1)*sr);
   var OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -8658,13 +8661,27 @@ function smpLoad(id){
 }
 /* replace the stand-in sound on every track that uses this recorded instrument */
 function smpUpgrade(sid){
-  tracks.forEach(function(t,ti){var S=ti===selTrack?null:t.sound;if(S&&S.slots&&S.slots.A&&S.slots.A.stock===sid){var nw=stockSlot(sid);if(nw)S.slots.A=nw;}});
-  if(slots.A&&slots.A.stock===sid){var s=stockSlot(sid);if(s){slots.A=s;try{slotUI('A');saveSound(selTrack);}catch(e){}}}
+  tracks.forEach(function(t,ti){var S=ti===selTrack?null:t.sound;if(S&&S.slots&&S.slots.A&&S.slots.A.stock===sid){var nw=stockSlot(sid);if(nw)S.slots.A=nw;}if(S&&S.slots&&S.slots.B&&S.slots.B.stock===sid){var nb=stockSlot(sid);if(nb)S.slots.B=nb;}});
+  ['A','B'].forEach(function(k){if(slots[k]&&slots[k].stock===sid){var s=stockSlot(sid);if(s){slots[k]=s;try{slotUI(k);saveSound(selTrack);}catch(e){}}}});
   try{renderStockChips();}catch(e){}try{if(typeof garSoundSel==='function')garSoundSel();}catch(e){}
 }
 function smpEnsure(sid,quiet){var D=STOCK[sid];if(!D||!D.smp||SMP.cache[D.smp]||SMP.fail[D.smp])return;
   if(!quiet&&!SMP.loading[D.smp])toast('Loading '+D.name+'…',1400);
   smpLoad(D.smp).then(function(){smpUpgrade(sid);if(!quiet)toast(D.name+' ready.',1000);},function(){if(!quiet)toast(D.name+' could not be loaded, so a synthesized version plays. Check your connection.',3200);});}
+/* recorded instruments the project uses that are not decoded yet: {stockId: sampleSet} */
+function sndWanted(){var w={},chk=function(s){var D=s&&s.stock&&STOCK[s.stock];if(D&&D.smp&&!SMP.cache[D.smp]&&!SMP.fail[D.smp])w[s.stock]=D.smp;};
+  tracks.forEach(function(t){var S=t.sound;if(S&&S.slots){chk(S.slots.A);chk(S.slots.B);}});chk(slots.A);chk(slots.B);return w;}
+function sndPending(){return !!ctx&&Object.keys(sndWanted()).length>0;}
+/* load (or join the load of) every recorded instrument in use, then swap the stand-ins out; playback and renders await this.
+   A failed set is reported, never used silently. */
+var SNDW=null;
+function sndWait(){if(!ctx)return Promise.resolve();var w=sndWanted(),ids=Object.keys(w);if(!ids.length)return SNDW||Promise.resolve();
+  if(!SNDW){document.body.classList.add('snd-loading');toast('Loading sounds…',3200);
+    SNDW=Promise.all(ids.map(function(id){return smpLoad(w[id]).then(function(){smpUpgrade(id);return null;},function(){return STOCK[id].name;});})).then(function(bad){
+      SNDW=null;document.body.classList.remove('snd-loading');bad=bad.filter(Boolean);
+      if(bad.length)toast(bad.join(', ')+' could not be loaded, so a synthesized stand-in plays. Check your connection.',3200);
+      return sndPending()?sndWait():null;});}
+  return SNDW;}
 /* velocity-aware zone pick: nearest pitch, then the layer that matches how hard the note is played */
 function zoneFor(slot,freq,vel){if(!slot.zones)return slot;var best=slot.zones[0],bd=1e9;slot.zones.forEach(function(z){var d=Math.abs(Math.log(freq/z.root));if(d<bd-1e-9){bd=d;best=z;}});
   if(best.vn>1){var want=vel==null?best.vn:Math.min(best.vn,1+Math.floor(clamp(vel,0,0.999)*best.vn*1.15));slot.zones.forEach(function(z){if(z.m===best.m&&z.v===want)best=z;});}return best;}
@@ -11969,6 +11986,6 @@ $('#midiOn').addEventListener('click',midiConnect);
 $$('[data-exp]').forEach(function(b){b.addEventListener('click',function(){ensureAudio();var k=b.getAttribute('data-exp'),s=slots[k];if(!s.buf)return;saveWav(encodeWav([s.buf.getChannelData(0)],s.buf.sampleRate),'ecou-'+s.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-'+nname(ftom(s.root)));});});
 })();
 </script>
-<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="e27c720e28",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
+<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="99bb08debd",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
 </body>
 </html>

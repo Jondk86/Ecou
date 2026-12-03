@@ -183,6 +183,7 @@ var seq={src:'pattern',on:false,mode:'pattern',step:0,next:0,timer:null,songPos:
 function stepDur(){return 60/P.bpm.v/4;}
 function transportStart(mode){if(typeof bandRunning==='function'&&bandRunning())bandStop();
   if(!ensureAudio())return;if(seq.on)transportStop();
+  if(typeof sndPending==='function'&&sndPending()){var tok=seq.sndTok=(seq.sndTok||0)+1;seq.sndWait=true;sndWait().then(function(){if(seq.sndTok!==tok)return;seq.sndWait=false;if(!seq.on)transportStart(mode);});return;}
   if(mode)seq.mode=mode;seq.on=true;seq.songPos=0;
   if(seq.mode==='arrange'){arrBegin();seq.timer=setInterval(seqTick,25);seqTick();updTransportUI();return;}
   if(seq.mode==='song'&&!song.length)song=[curPat];
@@ -190,7 +191,7 @@ function transportStart(mode){if(typeof bandRunning==='function'&&bandRunning())
   if(seq.mode==='song'&&seq.pat!==curPat)setPattern(seq.pat);
   seq.timer=setInterval(seqTick,25);seqTick();updTransportUI();
 }
-function transportStop(){
+function transportStop(){seq.sndTok=(seq.sndTok||0)+1;seq.sndWait=false;
   if(seq.bounce){var w=wavRec;seq.bounce=false;wavRec=null;$('#bounceBtn').textContent='Export song (WAV)';toast('Export cancelled.');if(w&&w.onCancel)w.onCancel();}
   if(seq.mode==='arrange'&&ctx&&(seq.on||arr.rec))arrStopCleanup();
   if(seq.mode==='loops'&&seq.on)llStopped();
@@ -201,7 +202,7 @@ function transportStop(){
 }
 function prevPlaying(){try{return !!((typeof VT!=='undefined')&&(VT.au||VT.tp));}catch(e){return false;}}
 function prevStopAll(){try{VT.want=false;if(VT.au){vtStopAu();vtUI();vtNowUI(-1);if(typeof vmUI==='function')vmUI();}if(VT.tp)vtStopTP();}catch(e){}}
-function transportToggle(mode){if(!mode&&prevPlaying()&&!seq.on&&!bandRunning()){prevStopAll();return;}if(prevPlaying())prevStopAll();if(!mode&&$('#t-gar').classList.contains('active')){garPlay();return;}if(seq.on){transportStop();return;}if(!mode){var st=document.getElementById('t-daw');if(st&&st.classList.contains('active'))mode='arrange';else if(seq.src==='arrange')mode='arrange';else if(seq.mode==='arrange')mode='pattern';}transportStart(mode);}
+function transportToggle(mode){if(seq.sndWait&&!seq.on){transportStop();return;}if(!mode&&prevPlaying()&&!seq.on&&!bandRunning()){prevStopAll();return;}if(prevPlaying())prevStopAll();if(!mode&&$('#t-gar').classList.contains('active')){garPlay();return;}if(seq.on){transportStop();return;}if(!mode){var st=document.getElementById('t-daw');if(st&&st.classList.contains('active'))mode='arrange';else if(seq.src==='arrange')mode='arrange';else if(seq.mode==='arrange')mode='pattern';}transportStart(mode);}
 function seqTick(){
   if(seq.mode==='arrange'){arrTick();return;}
   if(seq.mode==='loops'){llTick();return;}

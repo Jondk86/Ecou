@@ -21,7 +21,7 @@ function serialize(){
 /* convolvers need buffers at the context's sample rate; phones switch rate (speaker 48 kHz, Bluetooth 44.1/16 kHz) between sessions */
 function fitRate(b){if(!b||b.sampleRate===ctx.sampleRate)return b;var r=ctx.sampleRate/b.sampleRate,n=Math.max(1,Math.round(b.length*r)),o=ctx.createBuffer(b.numberOfChannels,n,ctx.sampleRate);
   for(var c=0;c<b.numberOfChannels;c++){var s0=b.getChannelData(c),d=o.getChannelData(c),L=s0.length-1;for(var i=0;i<n;i++){var x=i/r,j=Math.floor(x),f=x-j;d[i]=j>=L?s0[L]:s0[j]*(1-f)+s0[j+1]*f;}}return o;}
-function loadProjectData(data,bufs){
+function loadProjectData(data,bufs){if(ctx)setTimeout(function(){try{sndWait();}catch(e){}},0);
   if(!ensureAudio())return;transportStop();if(!hist.keepBand)allOff();
   var B=[];bufs.forEach(function(b){try{if(!b||!b.chs||!b.chs.length||!b.chs[0].length)return;var ab=ctx.createBuffer(b.chs.length,b.chs[0].length,b.sr||ctx.sampleRate);b.chs.forEach(function(c,i){var d=ab.getChannelData(i);d.set(c);for(var k=0;k<d.length;k++){var v=d[k];if(!(v>-1e9&&v<1e9))d[k]=0;}});B[b.id]=ab;}catch(e){errLog.push('buffer '+b.id+': '+e.message);}});
   function gb(id){return id==null?null:(B[id]||null);}
@@ -107,7 +107,7 @@ function saveProject(auto){
   .then(function(){saving=false;});
 }
 function openProject(id){
-  return idbReq('projects','readonly',function(st){return st.get(id);}).then(function(rec){return rec?idbHydrate(rec):rec;}).then(function(rec){if(!rec){toast('Project not found.');return;}project.id=rec.id;try{loadProjectData(rec.data,rec.bufs);}catch(e){errLog.push('load: '+e.message+' '+((e.stack||'').split('\n')[1]||''));throw e;}$('#saveState').textContent='Opened '+rec.name;try{localStorage.setItem('ecou.last',rec.id);}catch(e){}$('#projList').hidden=true;$('#storeUse').hidden=true;toast('Opened “'+rec.name+'”.');}).catch(function(){toast('Couldn’t open the project.');});
+  return idbReq('projects','readonly',function(st){return st.get(id);}).then(function(rec){return rec?idbHydrate(rec):rec;}).then(function(rec){if(!rec){toast('Project not found.');return;}project.id=rec.id;try{loadProjectData(rec.data,rec.bufs);}catch(e){errLog.push('load: '+e.message+' '+((e.stack||'').split('\n')[1]||''));throw e;}$('#saveState').textContent='Opened '+rec.name;try{localStorage.setItem('ecou.last',rec.id);}catch(e){}$('#projList').hidden=true;$('#storeUse').hidden=true;var nm=rec.name;return sndWait().then(function(){toast('Opened “'+nm+'”.');});}).catch(function(){toast('Couldn’t open the project.');});
 }
 function listProjects(){
   var w=$('#projList');showStorageUse();
