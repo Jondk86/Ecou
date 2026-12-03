@@ -107,6 +107,8 @@ function loopBuf(src,root){var c=loopCache.get(src);if(c!==undefined)return c;
   c={buf:b,ls:ls/sr,le:le/sr};loopCache.set(src,c);return c;}
 function releaseVoice(v,t){
   if(v.fm){fmRelease(v,t);return;}
+  /* live: a tap whose up arrives in the same audio quantum as its down (fast taps, busy main thread) must still sound: hold through the attack + 40 ms */
+  if(!offlineRender&&v.a!=null&&v.t0!=null&&t<v.t0+v.a+0.04)t=v.t0+v.a+0.04;
   var r=Math.max(0.02,v.S.release),g=v.env.gain;v.t1=t;
   var gv=v.gv!=null?v.gv:v.vel,cur=t>=v.t0+v.a?gv:gv*Math.max(0,(t-v.t0)/v.a);
   g.cancelScheduledValues(t);g.setValueAtTime(cur,t);g.linearRampToValueAtTime(0,t+r);
