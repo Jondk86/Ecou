@@ -383,7 +383,7 @@ function shareInit(){var d=document.createElement('div');d.className='gx-sheet';
     '<div class="gx-sec"><div class="sh-t"><b>Audio</b></div><div class="seg" id="shBits" role="group" aria-label="WAV bit depth"><button data-bits="24" aria-pressed="true">24-bit</button><button data-bits="16" aria-pressed="false">16-bit (CD)</button></div>'+
     it('wav','Song (WAV)','The whole arrangement, mastered')+it('stems','Stems','One WAV per track + full mix, all from bar 1')+it('rec','Capture output','Record what you play live to a WAV')+'</div>'+
     '<div class="gx-sec"><div class="sh-t"><b>Notes &amp; score</b></div>'+it('midi','MIDI + MusicXML','For any DAW, MuseScore, Sibelius…')+it('score','Sheet music','View, print or save as PDF')+'</div>'+
-    '<div class="gx-sec"><div class="sh-t"><b>Project</b></div>'+it('proj','Project backup (.ecou)','Everything, to restore on any device')+it('doc','Song Doctor','Loudness, balance and gentle master check')+'</div></div>';
+    '<div class="gx-sec"><div class="sh-t"><b>Project</b></div>'+it('proj','Project backup (.ecou)','Everything, to restore on any device')+it('master','Master a song','Import a song: split into 4 stems, master each one')+it('doc','Song Doctor','Loudness, balance and gentle master check')+'</div></div>';
   document.body.appendChild(d);
   var sb=document.createElement('button');sb.className='hbtn';sb.id='shareBtn';sb.setAttribute('aria-label','Share and export');sb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
   var lc=$('#lcd');lc.parentNode.insertBefore(sb,lc.nextSibling);sb.addEventListener('click',shareOpen);
@@ -393,7 +393,7 @@ function shareInit(){var d=document.createElement('div');d.className='gx-sheet';
   $$('#shBits button').forEach(function(b){b.addEventListener('click',function(){WAVBITS=+b.getAttribute('data-bits');$$('#shBits button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});});});
   $('#rlMon').addEventListener('change',function(){REEL.mon=this.checked;});
   $('#rlGo').addEventListener('click',reelMake);$('#rlCancel').addEventListener('click',reelCancel);$('#rlShare').addEventListener('click',reelShare);$('#rlDl').addEventListener('click',function(){if(REEL.blob)saveBlob(REEL.blob,REEL.name,'Video saved.');});
-  $$('#shareSheet [data-sh]').forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-sh');
+  $$('#shareSheet [data-sh]').forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-sh');if(k==='master'){shareClose();smPick();return;}
     if(k==='wav'){exportSongOffline(false,stemSrc(),b.querySelector('b'));}
     else if(k==='stems'){$('#stemsBtn').click();var o=b.querySelector('small'),ot=o.textContent,iv=setInterval(function(){if(stemsRunning)o.textContent=$('#stemsBtn').textContent;else{clearInterval(iv);o.textContent=ot;}},200);}
     else if(k==='rec'){shareClose();$('#rec').click();}

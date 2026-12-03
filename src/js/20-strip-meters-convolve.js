@@ -20,7 +20,7 @@ calibrateComp.pend=function(ti,delay){var t=tracks[ti];if(!t||!t.comp)return;cle
       t.cgr=isFinite(l0-l1)?Math.round(clamp(l0-l1,-24,24)*10)/10:null;applyStrip(t,true);markDirty();var e2=document.querySelector('[data-gr="'+ti+'"]');if(e2)e2.textContent='Auto makeup '+(t.cgr>0?'+':'')+dec(t.cgr,1)+' dB (level kept)';})
     .catch(function(e){console.error(e);}).then(function(){calibrateComp.busy=false;});
   },delay||700);};
-function applyStrip(t,slow){var n=t.n;if(!n||!n.eqL)return;var v=stripVals(t),now=ctx.currentTime,set=function(p,x){if(offlineRender){p.cancelScheduledValues(0);p.setValueAtTime(x,0);}else p.setTargetAtTime(x,now,slow?0.4:0.02);};
+function applyStrip(t,slow){var n=t.n;if(!n||!n.eqL)return;var v=stripVals(t),now=ctx.currentTime,set=function(p,x){if(offlineRender){p.cancelScheduledValues(0);p.setValueAtTime(x,0);}else p.setTargetAtTime(x,now,slow?0.4:0.02);};if(n.rmG)set(n.rmG.gain,(t.room||0)*0.6);
   set(n.eqL.gain,v.eq.l);set(n.eqM.gain,v.eq.m);set(n.eqM.frequency,v.eq.mf||1000);set(n.eqH.gain,v.eq.h);
   if(t.compLegacy&&v.comp>0){var la=v.comp,lthr=-la*36,lr=1+la*7;n.cmp.threshold.value=lthr;n.cmp.ratio.value=lr;n.cmp.knee.value=10;n.cmp.attack.value=0.008;n.cmp.release.value=0.16;set(n.cmk.gain,dbg(-compMakeupDb(lthr,lr,10)+la*9+v.cmo));applyWidth(t,set);return;}
   var cp=compParams(v.comp,t.cgr);n.cmp.threshold.value=cp.thr;n.cmp.ratio.value=cp.ratio;n.cmp.knee.value=cp.knee;n.cmp.attack.value=0.01;n.cmp.release.value=0.15;

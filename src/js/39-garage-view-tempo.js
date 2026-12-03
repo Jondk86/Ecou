@@ -151,8 +151,9 @@ function initGarage(){
   $$('#garMode [data-md]').forEach(function(b){b.addEventListener('click',function(){GAR.amp=b.getAttribute('data-md')==='amp';if(GAR.apOn>=0)garApStop();garRenderPlay();});});
   $('#garTrack').addEventListener('change',function(){if(GAR.apOn>=0)garApStop();GAR.ti=+this.value;if(tracks[GAR.ti].kind==='keys')selectTrack(GAR.ti);garRenderPlay();});
   var grid=$('#garGrid'),lp=null,lpFired=false;
-  grid.addEventListener('pointerdown',function(e){var c=e.target.closest('[data-cell]');if(!c)return;lpFired=false;clearTimeout(lp);lp=setTimeout(function(){var v=c.getAttribute('data-cell').split(':');if(llHas(+v[0],+v[1])){lpFired=true;if(navigator.vibrate)try{navigator.vibrate(12);}catch(x){}llCellSheet(+v[0],+v[1]);}},450);});
+  grid.addEventListener('pointerdown',function(e){var c=e.target.closest('[data-cell]');if(!c)return;lpFired=false;clearTimeout(lp);lp=setTimeout(function(){lp=null;var v=c.getAttribute('data-cell').split(':');/* only if the finger is still on this cell in this view */if(!c.isConnected||!c.offsetParent||showTab.cur!=='t-gar')return;if(llHas(+v[0],+v[1])){lpFired=true;if(navigator.vibrate)try{navigator.vibrate(12);}catch(x){}llCellSheet(+v[0],+v[1]);}},450);});
   ['pointerup','pointercancel','pointerleave'].forEach(function(ev){grid.addEventListener(ev,function(){clearTimeout(lp);});});
+  ['pointerup','pointercancel','scroll'].forEach(function(ev){document.addEventListener(ev,function(){clearTimeout(lp);},true);});garLpCancel=function(){clearTimeout(lp);lp=null;};
   grid.addEventListener('contextmenu',function(e){if(e.target.closest('[data-cell]'))e.preventDefault();});
   grid.addEventListener('click',function(e){var L=GAR.ll,b=e.target.closest('button');if(!b)return;ensureAudio();
     if(b.hasAttribute('data-scn')){var p=+b.getAttribute('data-scn'),rows=llRows();if(!llRunning()){L.act={};L.q={};}rows.forEach(function(ti){L.q[ti]=llHas(ti,p)?p:-1;});if(!llRunning())llStart();llRender();garUpd();return;}
@@ -168,6 +169,6 @@ function initGarage(){
   setInterval(garTick,60);
 }
 
-buildControls();initStudio();initDaw();initJam();initPocket();initRoll2();initDrums2();initRef();initFM();initFm1();initF1();initLoopB();requestAnimationFrame(meterTick);initGarage();initTrx();initScf();initTab();
+buildControls();initStudio();initDaw();initJam();initPocket();initRoll2();initDrums2();initRef();initFM();initFm1();initF1();initProbe();initLoopB();requestAnimationFrame(meterTick);initGarage();initTrx();initScf();initTab();
 $('#hitTgt').addEventListener('click',hitTarget);$$('[data-tgt]').forEach(function(b){b.addEventListener('click',function(){MT.tgt=+b.getAttribute('data-tgt');$$('[data-tgt]').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});});});initSpatial();initAmp();initScore();initPads();initSlicer();initAI();buildFxUI();buildDsync();updDelayTime();buildMatrix();buildKeyboard();requestAnimationFrame(loop);
 /* ---------- design v2: global LCD transport ---------- */

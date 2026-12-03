@@ -132,11 +132,11 @@ function trxDemucs(){if(trxDm&&trxDm._ready)return Promise.resolve(trxDm);var ro
     trxDm.onerror=function(e){rej(new Error('demucs: '+(e.message||'could not start')));};
     trxDm.postMessage({t:'init',base:base,ort:root+'vendor/ort/'});});});}
 /* returns {vocals, drums, bass, other} as stereo 44.1 kHz AudioBuffers of the same length (aligned) */
-function trxSplit(buf){return trxRes(buf,44100,2).then(function(b){return trxDemucs().then(function(w){return new Promise(function(res,rej){var t0=performance.now();w._rej=rej;
+function trxSplit(buf){return smRes44(buf).then(function(c44){return trxDemucs().then(function(w){return new Promise(function(res,rej){var t0=performance.now();w._rej=rej;
   trxStep(w._ep==='webgpu'?'Splitting into vocals, drums, bass and other…':'Splitting into vocals, drums, bass and other (no GPU here, so this takes a while)…',0.16);
   w.onmessage=function(e){var d=e.data;if(d.t==='p'){var el=(performance.now()-t0)/1000;trxStep('Splitting the stems'+(d.f>0.04?' · about '+trxDur(el/d.f*(1-d.f))+' left':'…'),0.16+d.f*0.49);}
-    else if(d.t==='done'){var st={};d.names.forEach(function(nm,i){var s=d.stems[i],ab=ctx.createBuffer(2,s[0].length,44100);ab.getChannelData(0).set(s[0]);ab.getChannelData(1).set(s[1]);st[nm]=ab;});try{w.terminate();}catch(x){}trxDm=null;res(st);}else if(d.t==='err')rej(new Error(/memory|alloc|Out of/i.test(d.m)?'mem':'demucs: '+d.m));};
-  var L=b.getChannelData(0).slice(),R=b.getChannelData(1).slice();w.postMessage({t:'run',L:L,R:R,overlap:1},[L.buffer,R.buffer]);});});});}
+    else if(d.t==='done'){var st={};try{w.terminate();}catch(x){}trxDm=null;trxStep('Collecting the stems…',0.66);d.names.reduce(function(p,nm,i){return p.then(function(){return abufFrom(d.stems[i],44100).then(function(ab){st[nm]=ab;});});},Promise.resolve()).then(function(){res(st);},rej);}else if(d.t==='err')rej(new Error(/memory|alloc|Out of/i.test(d.m)?'mem':'demucs: '+d.m));};
+  Promise.resolve(c44).then(function(c){w.postMessage({t:'run',L:c[0],R:c[1],overlap:1},[c[0].buffer,c[1].buffer]);});});});});}
 /* trxSplit, with a Retry box (overlay stays open) when the model download fails */
 function stemsSplit(part){return trxSplit(part).catch(function(e){var m=(e&&e.message)||'';if(!/download|manifest|Failed to fetch|NetworkError/i.test(m))throw e;
   if(trxDm){try{trxDm.terminate();}catch(x){}trxDm=null;}if(TRX.cancel)throw new Error('cancel');
@@ -153,7 +153,7 @@ function stemsToTracks(st,name){var order=STEM_ORDER.filter(function(o){return s
   var pre=MAXAUD-audioCount()<order.length?stemsNewProject().then(function(){TRX.stNewDone=true;}):Promise.resolve();
   return pre.then(function(){var s=dawSnap(daw.play),made=0;
     return order.reduce(function(p,o){return p.then(function(){return new Promise(function(r){setTimeout(function(){var b=st[o[0]],ti=addAudioTrack(o[1],true);if(ti>=0){newClip({type:'aud',ti:ti,s:s,off:0,dur:b.duration,buf:abufAdd(b),name:(name||'Song').slice(0,28)+' · '+o[1]});made++;}r();},0);});});},Promise.resolve())
-    .then(function(){seq.src='arrange';updTransportUI();renderMixer();renderSpUI();renderDawHeads();renderInsp();dawNeed=true;markDirty();return made;});});}
+    .then(function(){seq.src='arrange';updTransportUI();return smSteps([renderMixer,renderSpUI,renderDawHeads,renderInsp]);}).then(function(){dawNeed=true;markDirty();return made;});});}
 /* after placing: open Song › Studio on the new stem tracks with the first stem clip selected */
 function stemsShow(nm){var cs=daw.clips.filter(function(c){return c.type==='aud'&&c.name&&c.name.indexOf((nm||'Song').slice(0,28)+' · ')===0;});if(!cs.length)return;var c=cs[cs.length-STEM_ORDER.length]||cs[0];
   try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(e){}window.scrollTo(0,0);

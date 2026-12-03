@@ -18,10 +18,12 @@
     <div class="hm-card" id="echoCard" hidden role="region" aria-label="Captured sound"></div>
     <div class="hm-qs" role="group" aria-label="Quick start">
       <button data-qs="band"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M12 15V4l7 2v4l-7-2"/></svg><b>Backing Band</b><span>jam along</span></button>
+      <button data-qs="bandroom" aria-label="Band room: record voice, guitar or bass over a drummer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M6 14h12M9 4l3 4 3-4"/></svg><b>Band room</b><span>drummer + takes</span></button>
       <button data-qs="inst"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v9M15 4v9M3 13h18"/></svg><b>Instruments</b><span>play</span></button>
       <button data-qs="pads"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><b>Pads</b><span>beats</span></button>
       <button data-qs="song"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="9" height="4" rx="1.5"/><rect x="8" y="10.5" width="13" height="4" rx="1.5"/><rect x="5" y="16" width="8" height="4" rx="1.5"/></svg><b>Song</b><span>build it</span></button>
       <button data-qs="sing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg><b>Sing</b><span>auto-tune</span></button>
+      <button data-qs="master" aria-label="Master a song: import a song file, split it into 4 stems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M9 18V5M14 18v-7M19 18V7"/></svg><b>Master a song</b><span>4 stems</span></button>
       <button data-qs="morph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg><b>Morph</b><span>blend 2 sounds</span></button>
     </div>
     <button class="hm-learn" id="lnCard" aria-describedby="lnCardS"><span class="ic" aria-hidden="true">?</span><span class="tx"><b>Learn to make music</b><span id="lnCardS">3–5 min lessons</span></span><span class="go" aria-hidden="true">›</span></button>
@@ -227,6 +229,23 @@
       <details class="strip"><summary>Motion → FM-1 (phone, camera, pads)</summary><p class="note">Tilt the phone, wave at the camera or drag the XY pad to play the FM-1's filter, effects or expression. Enable Motion or Camera on the Mod tab first.</p><div id="f1Map"></div></details>
       <details class="strip"><summary>Record the FM-1 into Ecou (USB audio)</summary><p class="note">Over USB the FM-1 is also an audio input. Choose it here, then use Capture or an armed audio track as usual: FM-1 sounds become Ecou samples and Sound Match sources.</p>
         <div class="row"><select id="f1In" class="dsel" aria-label="Audio input"><option value="">Phone microphone (default)</option></select><button class="mv" id="f1InScan" style="width:auto;padding:0 10px">Find inputs</button></div></details>
+      <details class="strip" id="pbBox"><summary>Advanced: FM-1 probe (diagnostics report)</summary>
+        <p class="note">Asks the FM-1 what it is, maps its knobs and MIDI, checks USB audio, and builds a report you can send to the Ecou team. Read-only: nothing on the FM-1 is stored or overwritten, and firmware/update messages are never sent.</p>
+        <div class="btns"><button class="btn primary" id="pbConn">1 · Find MIDI ports</button></div>
+        <div class="grid2"><label class="ctl"><span>MIDI in (from FM-1)</span><select id="pbIn" class="dsel" aria-label="Probe MIDI input"><option value="">tap 1 first</option></select></label><label class="ctl"><span>MIDI out (to FM-1)</span><select id="pbOut" class="dsel" aria-label="Probe MIDI output"><option value="">tap 1 first</option></select></label>
+          <label class="ctl"><span class="row"><span>Voice channel</span><output id="pbChO">1</output></span><input type="range" id="pbCh" min="1" max="16" step="1" value="1"></label><label class="ctl"><span class="row"><span>Effect channel</span><output id="pbEcO">2</output></span><input type="range" id="pbEc" min="1" max="16" step="1" value="2"></label></div>
+        <div class="btns"><button class="btn" id="pbRun" disabled>2 · Run safe probe</button></div>
+        <div class="fxl"><div class="row"><strong>Program change test (optional)</strong></div><label class="ctl"><span class="row"><span>Preset number</span><output id="pbPcNO">1</output></span><input type="range" id="pbPcN" min="1" max="128" step="1" value="1"></label><div class="btns"><button class="btn" id="pbPc" disabled>Switch preset and check…</button></div></div>
+        <div class="fxl"><div class="row"><strong>3 · Listen: map the FM-1 controls</strong></div><p class="note" id="pbStepTx"></p><p class="mu" id="pbLsO" aria-live="polite"></p>
+          <div class="btns"><button class="btn" id="pbLs" disabled>Start listening</button><button class="btn primary" id="pbNext" hidden>Next step</button><button class="btn" id="pbSkip" hidden>Skip</button></div></div>
+        <div class="fxl"><div class="row"><strong>4 · CC sweep</strong></div><p class="note" id="pbSwTx" aria-live="polite"></p>
+          <label class="chk" style="justify-content:space-between"><span>Hold a test note (C4) while each CC moves</span><input type="checkbox" id="pbNote" checked></label>
+          <div class="btns"><button class="btn" id="pbSw" disabled>Start sweep</button><button class="btn primary" id="pbYes" hidden>Yes, it changed</button><button class="btn" id="pbNo" hidden>No change</button><button class="btn" id="pbAgain" hidden>Repeat</button><button class="btn" id="pbSwStop" hidden>Stop</button></div></div>
+        <div class="fxl"><div class="row"><strong>5 · USB audio</strong></div><p class="note">Looks for the FM-1 as a USB audio input, reads its sample rate and latency, and plays one test note to time MIDI → audio.</p><div class="btns"><button class="btn" id="pbAud">5 · Check USB audio</button></div></div>
+        <div class="fxl"><div class="row"><strong>6 · Report</strong></div><pre id="pbSum" class="fm1log" aria-live="polite"></pre>
+          <div class="btns"><button class="btn primary" id="pbCopy">Copy report</button><button class="btn" id="pbDl">Download report</button></div></div>
+        <pre id="pbLog" class="fm1log" aria-label="Probe message log"></pre>
+      </details>
       <p class="note">USB: Chrome on Android (USB-C/OTG) or desktop. Bluetooth: Chrome connects to the FM-1 directly, no pairing app needed. For playing FM-1 keys into Ecou without double sound, set LOCAL off on the FM-1 (MIDI ROUTING page).</p>
     </div>
     <p class="note simple-only">Switch to <strong>Advanced</strong> (top bar) for sustain looping, filter resonance and full granular control.</p>

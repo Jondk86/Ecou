@@ -8,7 +8,7 @@ function trigPad(i,vel,when,semi){
   var t=Math.max(when||0,ctx.currentTime);
   if(p.choke){padVoices.forEach(function(v){if(v.choke===p.choke&&!v.dead){v.dead=true;v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,0.008);try{v.src.stop(t+0.06);}catch(e){}}});}
   var src=ctx.createBufferSource(),vb=p.vb;src.buffer=vb&&vb.length?vb[Math.min(vb.length-1,Math.floor(clamp(vel==null?0.8:vel,0,0.999)*vb.length*1.1))]:p.buf;src.playbackRate.value=Math.pow(2,(p.tune+(semi||0))/12);
-  var g=ctx.createGain(),lv=p.level*vel;g.gain.setValueAtTime(lv,t);
+  var g=ctx.createGain(),lv=p.level*vel*brPG(i);g.gain.setValueAtTime(lv,t);
   if(p.decay<0.99)g.gain.setTargetAtTime(0,t+0.008,0.01+p.decay*p.decay*0.6);
   var pan=PAN(p.pan);src.connect(g);g.connect(pan);pan.connect(tracks[0].n.in);src.start(t);if(offlineRender)offNodes.push({e:t+p.buf.duration/src.playbackRate.value+0.05,n:pan});if(p.cls==='kick')duckAt(t);
   var v={src:src,g:g,choke:p.choke,dead:false,end:t+p.buf.duration/src.playbackRate.value};padVoices.push(v);

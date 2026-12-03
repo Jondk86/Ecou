@@ -30,10 +30,16 @@ function buildTrackNode(t,i){
   n.eqL=BQ('lowshelf',120,0.7);n.eqM=BQ('peaking',1000,0.8);n.eqH=BQ('highshelf',8000,0.7);n.cmp=ctx.createDynamicsCompressor();n.cmk=G(1);n.duck=G(1);
   var mv=mixVals(t);n.vol=G(mv.vol);n.pan=PAN(mv.pan);n.sr=G(mv.rev);n.sd=G(mv.dly);n.post=G(1);
   n.sp=ctx.createPanner();n.sp.panningModel='HRTF';n.sp.distanceModel='inverse';n.sp.refDistance=1;n.sp.maxDistance=50;n.sp.rolloffFactor=0.6;
-  rigBuild(n,t.rig);n.trim.connect(n.f);n.f.connect(n.rigIn);n.rigOut.connect(n.af);n.af.connect(n.eqL);n.eqL.connect(n.eqM);n.eqM.connect(n.eqH);n.eqH.connect(n.cmp);n.cmp.connect(n.cmk);n.cmk.connect(n.duck);n.insIn=G(1);n.keyT=G(1);n.preM=G(mxOn(t,tracks.some(function(x){return x.solo;}))?1:0);n.insN=[];n.duck.connect(n.insIn);n.duck.connect(n.keyT);n.insIn.connect(n.av);n.am=G(1);n.av.connect(n.am);n.am.connect(n.preM);n.am.connect(n.vol);n.vol.connect(spatialOn?n.sp:n.pan);buildWidth(n);n.pan.connect(n.wIn);n.wOut.connect(n.ap);n.ap.connect(n.post);if(spatialOn)n.sp.connect(n.post);
+  rigBuild(n,t.rig);n.trim.connect(n.f);n.f.connect(n.rigIn);n.rigOut.connect(n.af);n.af.connect(n.eqL);n.eqL.connect(n.eqM);n.eqM.connect(n.eqH);n.eqH.connect(n.cmp);n.cmp.connect(n.cmk);n.cmk.connect(n.duck);n.insIn=G(1);n.keyT=G(1);n.preM=G(mxOn(t,tracks.some(function(x){return x.solo;}))?1:0);n.insN=[];n.duck.connect(n.insIn);if(t.kind==='drums'||t.room){n.rmC=ctx.createConvolver();n.rmC.normalize=false;n.rmC.buffer=roomIR();n.rmG=G(offlineRender?(t.room||0)*0.6:0);n.duck.connect(n.rmC);n.rmC.connect(n.rmG);n.rmG.connect(n.insIn);}n.duck.connect(n.keyT);n.insIn.connect(n.av);n.am=G(1);n.av.connect(n.am);n.am.connect(n.preM);n.am.connect(n.vol);n.vol.connect(spatialOn?n.sp:n.pan);buildWidth(n);n.pan.connect(n.wIn);n.wOut.connect(n.ap);n.ap.connect(n.post);if(spatialOn)n.sp.connect(n.post);
   n.sr.connect(n.ar);n.ar.connect(N.revIn);n.sd.connect(n.ad);n.ad.connect(N.dlyIn);mxSendRoute(t,n);
   n.out=n.post;n.dest=null;t.n=n;trackRoute(i);applyStrip(t);if(!mxBulk)insBuild(t,i);if(!offlineRender&&N.mL){n.an=ctx.createAnalyser();n.an.fftSize=256;n.out.connect(n.an);n.anB=new Float32Array(256);}
 }
+/* short room (~0.35 s) as an insert on the track itself, so it is part of the track's own sound (mix, stems, DAW package) */
+var roomIRs={};function roomIR(){var sr=ctx.sampleRate;if(roomIRs[sr])return roomIRs[sr];var n=Math.round(sr*0.35),b=ctx.createBuffer(2,n,sr),seed=7;
+  function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647*2-1;}
+  for(var c=0;c<2;c++){var d=b.getChannelData(c);for(var i=0;i<n;i++){var t=i/sr;d[i]=t<0.006?0:rnd()*Math.exp(-t/0.07)*0.18;}
+    [0.011,0.017,0.023,0.031].forEach(function(e,k){var j=Math.round((e+c*0.0017*(k+1))*sr);if(j<n)d[j]+=0.35/(k+1);});}
+  return (roomIRs[sr]=b);}
 /* stereo width: M/S matrix, 0 = mono, 1 = as is, 2 = wide; above 1 a short decorrelated side adds width to mono sources */
 function buildWidth(n){n.wIn=G(1);n.wIn.channelCount=2;n.wIn.channelCountMode='explicit';n.wSp=ctx.createChannelSplitter(2);n.wMg=ctx.createChannelMerger(2);n.wOut=G(1);
   n.wLL=G(1);n.wRL=G(0);n.wLR=G(0);n.wRR=G(1);n.wIn.connect(n.wSp);n.wSp.connect(n.wLL,0);n.wSp.connect(n.wLR,0);n.wSp.connect(n.wRL,1);n.wSp.connect(n.wRR,1);

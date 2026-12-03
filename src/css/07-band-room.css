@@ -1,0 +1,75 @@
+/* Band room (Studio) — phone: stacked big buttons; desktop >= 900 px: library | headers + timeline | editor below */
+.br-card{gap:10px}
+.br-drum{display:flex;flex-direction:column;gap:8px}
+.br-sl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu,#9aa)}
+.br-sl input{flex:1}
+.br-rec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#t-daw #brCard .br-big{min-height:64px!important;font-size:15px;font-weight:700}
+.br-adv summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
+.br-adv>*{margin-top:8px}
+.br-tun{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#brTun{display:flex;align-items:center;gap:10px;width:100%}
+#brTun .rlvl{flex:1}
+#brTun .rlvl.clip i{background:#F43F5E}
+#brTunN{font-size:20px;min-width:120px}
+#brTunN.ok{color:var(--acc,#D4FF3A)}
+.br-dial{width:56px;height:30px;border-radius:56px 56px 0 0;border:1px solid var(--ln);position:relative;overflow:hidden}
+.br-dial i{position:absolute;left:50%;bottom:0;width:2px;height:26px;background:var(--acc,#D4FF3A);transform-origin:50% 100%}
+.br-lib{gap:8px}
+.br-list{display:flex;flex-wrap:wrap;gap:6px}
+.br-list button{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--ln);background:var(--s1);color:inherit;font:inherit;font-size:13px;text-align:left}
+.br-list button[aria-pressed="true"]{border-color:var(--acc,#D4FF3A);color:var(--acc,#D4FF3A)}
+.br-knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.br-knobs label{display:flex;flex-direction:column;gap:4px;font-size:12px}
+#dawHeads .lhx{display:none}
+@media (min-width:900px){
+  body.br-on #kbwrap{display:none!important}
+  body.br-on #t-daw.active{display:grid;max-width:none;grid-template-columns:270px minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto var(--brTl,360px) var(--brEd,220px);gap:8px 10px;align-items:stretch}
+  body.br-on #t-daw>*{grid-column:2 / 4}
+  body.br-on #t-daw>.row:first-child{display:none}
+  body.br-on #t-daw>#brSide{grid-column:1;grid-row:1 / 4;align-self:start;position:sticky;top:0;height:var(--brSideH,70vh);min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+  body.br-on #t-daw>.card:not(#dawInsp):not(#brMixEd):first-of-type{grid-row:1}
+  body.br-on #t-daw>.card:nth-child(3){display:flex;flex-direction:row;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;align-items:center}
+  body.br-on #t-daw>.card:nth-child(3) .dawbar{flex:0 1 auto;margin:0}
+  body.br-on #t-daw>.card:nth-child(3) .dawbar .btn{min-width:110px}
+  body.br-on #t-daw>.card:nth-child(3) .rlvl{flex-basis:100%}
+  body.br-on #dawWrap{grid-row:2;overflow:auto;grid-template-columns:230px minmax(0,1fr);align-content:start}
+  body.br-on #dawInsp{grid-row:3;grid-column:2;overflow:auto;min-height:0}
+  body.br-on #brMixEd{grid-row:3;grid-column:3;overflow:auto;min-height:0}
+  body.br-on #brSide .br-list{flex-direction:column}
+  body.br-on #brSide .br-list button{width:100%}
+  body.br-on #brCard{display:flex}
+  body.br-on #brCard .br-rec{grid-template-columns:1fr}
+  body.br-on #t-daw #brCard .br-big{min-height:48px!important}
+  body.br-on #brSide>#brCard{order:-1}
+  body.br-on #dawHeads .lh{flex-direction:row;flex-wrap:wrap;align-content:center;align-items:center;gap:2px 6px}
+  body.br-on #dawHeads .lh .ln{flex-basis:100%}
+  body.br-on #dawHeads .lh .lb{flex:0 0 auto}
+  body.br-on #dawHeads .lhx{display:flex;flex:1;gap:6px;align-items:center;padding:0;min-width:0}
+  body.br-on #dawHeads .lhx input[type=range]{min-width:0;height:18px}
+  body.br-on #dawHeads .lhx .lvol{flex:1}
+  body.br-on #dawHeads .lhx .lpan{width:46px}
+}
+}
+#brCard .tgl{white-space:nowrap;width:auto;padding:0 12px}
+/* desktop density: mouse/trackpad screens only; phones and touch tablets (pointer:coarse) keep touch sizes */
+@media (min-width:900px) and (pointer:fine){
+  body.br-on #t-daw>.card:nth-child(3) .dawbar{flex-wrap:nowrap;gap:4px}
+  body.br-on #t-daw>.card:nth-child(3) .seg button{padding:0 6px}
+  body.br-on #t-daw>.card:nth-child(3) label[for=dawAuto]{display:none}
+  body.br-on #t-daw .btn,body.br-on #t-daw .mv,body.br-on #t-daw .dsel,body.br-on #t-daw .tin,body.br-on #t-daw .seg button,body.br-on #t-daw .tbpm{min-height:32px!important;height:auto;font-size:13px;padding-top:0;padding-bottom:0}
+  body.br-on #t-daw .mv{min-width:32px!important}
+  body.br-on #t-daw #brCard .br-big{min-height:36px!important;font-size:13px}
+  body.br-on #t-daw .card{padding:10px;gap:8px}
+  body.br-on #t-daw>.card:nth-child(3){flex-wrap:nowrap;overflow-x:auto;padding:6px 8px}
+  body.br-on #t-daw>.card:nth-child(3) .dawbar .btn{min-width:84px}
+  body.br-on #brSide{font-size:13px}
+  body.br-on #brSide .kicker{font-size:12px}
+  body.br-on .br-list button{min-height:28px;font-size:12px;padding:0 8px}
+  body.br-on #brCard .br-sl{font-size:11px}
+  body.br-on #dawHeads .lh{height:40px;padding:1px 4px 1px 6px}
+  body.br-on #dawHeads .lh .lb button{width:24px;height:22px;font-size:11px}
+  body.br-on #dawHeads .lh .ln{font-size:12px;min-height:14px;line-height:14px}
+  body.br-on #brMixEd .br-knobs{gap:6px}
+  body.br-on.fab-on #brMixEd{padding-right:82px}/* keep the Idea bulb clear of the right-hand sliders */
+}
