@@ -9,7 +9,7 @@
    Position: automation lives at absolute song steps. Song › Sections rebuilds do not move it (documented limit, warning in the lane sheet). */
 var AL={rec:false,mode:'latch',snap:false,lanes:[],sel:null,clip:null,need:true,LH:64,tip:null,W:[],tilt:null,inB:false,lastSx:-1,lastPpx:-1};
 var AU=null,MAST={name:'Master',isM:1,auto:{},n:null};
-var AINS={eq:['lo','mid','hi','hp','lp'],comp:['thr'],dly:['mix','fb'],sat:['drive'],lofi:['tone','mix']};
+var AINS={eq:['wet','lo','mid','hi','hp','lp'],comp:['wet','thr'],dly:['wet','mix','fb'],sat:['wet','drive'],gate:['wet'],lofi:['mix','tone'],tel:['mix']};
 var AFIX=['vol','pan','rev','dly','mute','cut','res'],AFIXM=['mvol','mcut'];
 function aI(v){return v;}
 function dbN(v){return v<=0.001?0:clamp((20*Math.log10(v)+60)/61.6,0,1);}
@@ -31,11 +31,11 @@ var MDEF={
   mvol:{label:'Master volume',db:1,toN:dbN,fromN:nDb,fmt:fDbA,nv:1,lin:0,par:function(n){return n.mav.gain;},base:function(){return 1;}},
   mcut:{label:'Master filter',toN:aI,fromN:aI,fmt:function(v){return v>=0.995?'open':fHz(normToHz(v));},nv:function(){return ctx.sampleRate/2;},lin:0,map:function(v){return v>=0.995?ctx.sampleRate/2:Math.min(20000,normToHz(v));},par:function(n){return n.maf.frequency;},base:function(){return 1;}}};
 function aInsDef(o,k){var m=/^i(\d+)\.(\w+)$/.exec(k);if(!m||!o.ins)return null;var id=+m[1],pn=m[2],j=-1;for(var q=0;q<o.ins.length;q++)if(o.ins[q]&&(o.ins[q].id!=null?o.ins[q].id:q)===id){j=q;break;}var s=o.ins[j];if(!s||!AINS[s.type]||AINS[s.type].indexOf(pn)<0||!INSP[pn])return null;
-  var R=INSP[pn],a=R[1],b=R[2],u=R[3],hz=u==='hz';
-  return {label:INSDEF[s.type].n+(j>0?' '+(j+1):'')+' '+R[0].toLowerCase(),toN:hz?function(v){return logN(v,a,b);}:function(v){return clamp((v-a)/(b-a),0,1);},fromN:hz?function(n){return nLog(n,a,b);}:function(n){return a+n*(b-a);},
-    fmt:function(v){return u==='db'?dec(v,1)+' dB':hz?fHz(v):b<=1?fPct(v):dec(v,2);},nv:null,lin:!hz&&s.type!=='sat',base:function(){return s.p[pn];},
-    map:s.type==='sat'?function(v){return dbg(v)/4;}:pn==='hp'?function(v){return v<=20.5?10:v;}:pn==='lp'?function(v){var ny=ctx.sampleRate/2;return v>=19900?ny:Math.min(v,ny);}:aI,
-    par:function(n){var x=n.insN&&n.insN[j];if(!x||!x.all)return null;return s.type==='eq'?(pn==='lo'?x.lo.gain:pn==='mid'?x.md.gain:pn==='hi'?x.hi.gain:pn==='hp'?x.hp.frequency:x.lp.frequency):s.type==='comp'?x.c.threshold:s.type==='dly'?(pn==='mix'?x.wet.gain:x.fb.gain):s.type==='lofi'?(pn==='mix'?x.wet.gain:x.tone.frequency):x.pre.gain;}};}
+  var R=INSP[pn],a=R[1],b=R[2],u=R[3],hz=u==='hz',wm=pn===insMixKey(s.type);
+  return {label:INSDEF[s.type].n+(j>0?' '+(j+1):'')+(wm?' › Mix':' '+insLbl(s.type,pn).toLowerCase()),wet:wm,toN:hz?function(v){return logN(v,a,b);}:function(v){return clamp((v-a)/(b-a),0,1);},fromN:hz?function(n){return nLog(n,a,b);}:function(n){return a+n*(b-a);},
+    fmt:function(v){return u==='db'?dec(v,1)+' dB':hz?fHz(v):b<=1?fPct(v):dec(v,2);},nv:null,lin:!hz&&(wm||s.type!=='sat'),base:function(){return s.p[pn];},
+    map:wm?aI:s.type==='sat'?function(v){return dbg(v)/4;}:pn==='hp'?function(v){return v<=20.5?10:v;}:pn==='lp'?function(v){var ny=ctx.sampleRate/2;return v>=19900?ny:Math.min(v,ny);}:aI,
+    par:function(n){var x=n.insN&&n.insN[j];if(!x||!x.all)return null;if(wm)return x.xm?x.xm.offset:null;return s.type==='eq'?(pn==='lo'?x.lo.gain:pn==='mid'?x.md.gain:pn==='hi'?x.hi.gain:pn==='hp'?x.hp.frequency:x.lp.frequency):s.type==='comp'?x.c.threshold:s.type==='dly'?(pn==='mix'?x.wet.gain:x.fb.gain):s.type==='lofi'?x.tone.frequency:x.pre.gain;}};}
 function aDef(o,k){if(!o)return null;return o.isM?MDEF[k]||null:ADEF[k]||aInsDef(o,k);}
 function aParam(o,D){return D&&o&&o.n?D.par(o.n):null;}
 function aMap(D,v){return D.map?D.map(v):v;}
@@ -99,10 +99,14 @@ function schedAuto(t0,g0,g1,cancel){
 function aPump(){if(!AU||!ctx||offlineRender||!seq.on||seq.mode!=='arrange')return;var tEnd=ctx.currentTime+0.1;AU.st.forEach(function(st){if(!aIsOvr(st.o,st.k))aAdv(AU,st,AU.g1,tEnd);});}
 function aGAt(t){var a=arr.anchors||[],k=a.length-1;if(k<0)return daw.play;while(k>0&&a[k].t>t)k--;return a[k].g+(t-a[k].t)/tmSd(a[k].g);}
 /* a lane changed (or came back from an override) while playing: glide to the automation from now on */
-function aResync(o,k){if(!ctx)return;if(!AU||!seq.on||seq.mode!=='arrange'){autoPreview();return;}
+function aInsJ(o,k){var m=/^i(\d+)\./.exec(k);if(!m||!o.ins)return -1;for(var q=0;q<o.ins.length;q++)if((o.ins[q].id!=null?o.ins[q].id:q)===+m[1])return q;return -1;}
+/* a Mix lane appears on an insert that held its mix in the gains: hand the mix to o.xm at one instant (wet stays continuous) */
+function aMixMode(o,k){var j=aInsJ(o,k),x=j>=0&&o.n&&o.n.insN&&o.n.insN[j],s=o.ins&&o.ins[j];if(!x||!x.xm||x.xa||!hasAuto(o,k)||k!=='i'+(s.id!=null?s.id:j)+'.'+insMixKey(s.type))return;
+  var m=s.type==='lofi'||s.type==='tel'?s.p.mix:s.p.wet,w=x.xi?x.xw:x.wet,d=x.xi?x.xd:x.dry,t=ctx.currentTime+0.005;[[w.gain,0],[d.gain,1],[x.xm.offset,m]].forEach(function(q){aHold(q[0],t);q[0].setValueAtTime(q[1],t);});x.xa=true;}
+function aResync(o,k){if(!ctx)return;if(!o.isM)aMixMode(o,k);if(!AU||!seq.on||seq.mode!=='arrange'){autoPreview();return;}
   var D=aDef(o,k),p=aParam(o,D);if(!p)return;var now=ctx.currentTime,tb=now+0.03,gb=aGAt(tb),st=null;
   AU.st=AU.st.filter(function(x){if(x.o===o&&x.k===k){st=x;return hasAuto(o,k);}return true;});aHold(p,now);
-  if(!hasAuto(o,k)){if(D.nv!=null)p.setTargetAtTime(aNv(D),now,0.015);else if(!o.isM&&/^i\d/.test(k))insApply(o,+k.charAt(1));return;}
+  if(!hasAuto(o,k)){if(D.nv!=null)p.setTargetAtTime(aNv(D),now,0.015);else if(!o.isM&&/^i\d/.test(k)&&aInsJ(o,k)>=0)insApply(o,aInsJ(o,k));return;}
   if(!st){st={o:o,k:k,D:D,p:p,c:{}};AU.st.push(st);}st.a=o.auto[k];st.D=D;st.p=p;
   st.last=aMap(D,autoValV(st.a,gb,D));st.lt=aT(AU,st.c,gb);p.linearRampToValueAtTime(st.last,st.lt);st.g=gb;aPump();}
 function autoPreview(){if(!ctx||(seq.on&&seq.mode==='arrange'))return;var now=ctx.currentTime;
@@ -243,20 +247,22 @@ function alPointer(){var cv=alCv,lp=null;
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);}
 /* ---------- lane sheet: parameter picker, segment shape, tools, LFO, tilt ---------- */
 function alSheet(){var S=$('#alSheet');if(!S)return;var L=alLane(AL.sheet);if(!L){S.hidden=true;return;}var o=L.o,k=L.l.k,D=L.D,ks=aKeysFor(o).filter(function(x){return aDef(o,x);});
-  var h='<div class="al-sh"><div class="row"><b>'+escH(o.name)+' · '+escH(D.label)+'</b><button class="al-b" data-als="close" style="margin-left:auto" aria-label="Close">Done</button></div>'+
+  var h='<div class="al-sh"><div class="row"><b>'+escH(o.name)+(/^i\d/.test(k)?' › ':' · ')+escH(D.label)+'</b><button class="al-b" data-als="close" style="margin-left:auto" aria-label="Close">Done</button></div>'+
     '<span class="kicker">Parameter</span><div class="al-ks">'+ks.map(function(x){var d2=aDef(o,x);return '<button data-alk="'+x+'" aria-pressed="'+(x===k)+'">'+escH(d2.label)+(hasAuto(o,x)?' •':'')+'</button>';}).join('')+'</div>'+
     (D.step?'':'<span class="kicker">Shape '+(AL.sel&&AL.sel.o===o&&AL.sel.k===k?'(from the selected point)':'(whole lane)')+'</span><div class="al-ks">'+[['0','Linear'],['1','Smooth'],['2','Step']].map(function(x){return '<button data-alc="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>')+
-    '<span class="kicker">Tools · loop range bar '+fxBar(daw.loop.a)+' → '+fxBar(daw.loop.b)+'</span><div class="al-ks"><button data-als="clr">Clear lane</button><button data-als="clrr">Clear range</button><button data-als="copy">Copy range</button><button data-als="paste"'+(AL.clip?'':' disabled')+'>Paste at playhead</button></div>'+
+    (D.wet?'<span class="kicker">Wet amount</span><div class="al-ks"><button data-als="part" aria-expanded="'+!!AL.part+'">Effect only on a part…</button></div>'+(AL.part?alPartList():''):'')+'<span class="kicker">Tools · loop range bar '+fxBar(daw.loop.a)+' → '+fxBar(daw.loop.b)+'</span><div class="al-ks"><button data-als="clr">Clear lane</button><button data-als="clrr">Clear range</button><button data-als="copy">Copy range</button><button data-als="paste"'+(AL.clip?'':' disabled')+'>Paste at playhead</button></div>'+
     '<span class="kicker">LFO over the loop range</span><div class="al-ks">'+['sine','saw','square'].map(function(sh){return [[4,'1/4'],[2,'1/8'],[16,'1 bar'],[32,'2 bars'],[64,'4 bars']].map(function(r){return '<button data-alfo="'+sh+':'+r[0]+'">'+sh.charAt(0).toUpperCase()+sh.slice(1)+' '+r[1]+'</button>';}).join('');}).join('')+'</div>'+
     '<div class="al-ks"><button data-als="snap" aria-pressed="'+AL.snap+'">Snap drawn points to grid</button>'+(k==='cut'||k==='mcut'?'<button data-als="tilt" aria-pressed="'+!!(AL.tilt&&AL.tilt.oi===L.l.oi&&AL.tilt.k===k)+'">Tilt-to-filter</button>':'')+'<button data-als="add">+ Lane</button><button data-als="rm">Hide lane</button></div>'+
     '<p class="note">Selection = the loop range (drag the ruler). Automation is kept at absolute bars: reordering or resizing sections in Song › Sections does not move it, so copy/paste it after big structure changes.</p></div>';
   S.innerHTML=h;S.hidden=false;
   S.querySelectorAll('[data-alk]').forEach(function(b){b.addEventListener('click',function(){L.l.k=b.getAttribute('data-alk');AL.sel=null;alRender();alSheet();});});
   S.querySelectorAll('[data-alc]').forEach(function(b){b.addEventListener('click',function(){var c=+b.getAttribute('data-alc'),a=o.auto&&o.auto[k];if(!a)return;if(AL.sel&&AL.sel.o===o&&AL.sel.k===k)AL.sel.p.c=c;else a.forEach(function(p){p.c=c;});alEdited(o,k);toast('Shape: '+b.textContent+'.',1000);});});
+  S.querySelectorAll('[data-alpt]').forEach(function(b){b.addEventListener('click',function(){var q=b.getAttribute('data-alpt').split(':');alPart(o,k,+q[0],+q[1],b.getAttribute('data-n'));AL.part=false;alSheet();});});
   S.querySelectorAll('[data-alfo]').forEach(function(b){b.addEventListener('click',function(){var q=b.getAttribute('data-alfo').split(':');alLfo(o,k,D,q[0],+q[1]);});});
   S.querySelectorAll('[data-als]').forEach(function(b){b.addEventListener('click',function(){var w=b.getAttribute('data-als'),A=daw.loop.a,B=daw.loop.b;o.auto=o.auto||{};var a=o.auto[k]||[];
     if(w==='close'){S.hidden=true;return;}
     if(w==='clr'){if(o.auto)delete o.auto[k];AL.sel=null;alEdited(o,k);alRender();}
+    else if(w==='part'){AL.part=!AL.part;}
     else if(w==='clrr'){if(B<=A)return toast('Set a loop range on the ruler first.');o.auto[k]=a.filter(function(p){return p.s<A||p.s>B;});alEdited(o,k);}
     else if(w==='copy'){if(B<=A)return toast('Set a loop range on the ruler first.');AL.clip={len:B-A,pts:a.filter(function(p){return p.s>=A&&p.s<=B;}).map(function(p){return {s:p.s-A,v:p.v,c:p.c};}),k:k};if(hasAuto(o,k)&&!AL.clip.pts.some(function(p){return p.s===0;}))AL.clip.pts.unshift({s:0,v:autoVal(o,k,A)});toast('Copied '+AL.clip.pts.length+' points.',1200);}
     else if(w==='paste'){if(!AL.clip)return;var s0=dawSnap(daw.play,daw.snap||1),Lc=AL.clip.len,np=AL.clip.pts.map(function(p){var q={s:p.s+s0,v:p.v};if(p.c)q.c=p.c;return q;});o.auto=o.auto||{};o.auto[k]=aSort(a.filter(function(p){return p.s<s0||p.s>s0+Lc;}).concat(np));alEdited(o,k,!a.length);if(AL.clip.k!==k)toast('Pasted values from another parameter.',1600);}
@@ -272,3 +278,12 @@ function alLfo(o,k,D,sh,per){var A=daw.loop.a,B=daw.loop.b;if(B<=A){toast('Set a
   else{for(s=A;s<B-1e-6;s+=per){pts.push({s:s,v:D.fromN(hi),c:2});pts.push({s:s+per/2,v:D.fromN(lo),c:2});}}
   pts.push({s:B,v:D.fromN(c)});o.auto=o.auto||{};o.auto[k]=aSort(a.filter(function(p){return p.s<A||p.s>B;}).concat(pts));alEdited(o,k,!a.length);toast('LFO drawn: '+pts.length+' points.',1200);}
 window.addEventListener('resize',function(){if(AL.lanes.length)alRender();});
+/* "Effect only on a part…": the insert's Mix lane goes 0 % → 100 % → 0 % over a section, marker span or the loop range.
+   Ramps are ½ beat (2 steps) inside the part, so everything outside it stays exactly dry; points already inside the part are replaced. */
+function alParts(){var L=[],end=Math.max(arrEnd(),daw.loop.b||0);(typeof cfxSecList==='function'?cfxSecList(0,1e9):[]).forEach(function(x){L.push(x);});
+  var M=(daw.markers||[]).slice().sort(function(a,b){return a.s-b.s;});M.forEach(function(m,i){var b=M[i+1]?M[i+1].s:end;if(b>m.s)L.push({a:m.s,b:b,n:'Marker '+m.name});});
+  if(daw.loop.b>daw.loop.a)L.push({a:daw.loop.a,b:daw.loop.b,n:'Loop range'});return L;}
+function alPartList(){var L=alParts();return '<div class="al-ks al-part">'+(L.length?L.map(function(x){return '<button data-alpt="'+x.a+':'+x.b+'" data-n="'+escH(x.n)+'">'+escH(x.n)+' · bar '+fxBar(x.a)+'–'+fxBar(x.b)+'</button>';}).join(''):'<p class="note">No sections, markers or loop range yet: build sections in Song › Sections, drop a marker, or drag the ruler.</p>')+'</div>';}
+function alPart(o,k,A,B,nm){if(!(B>A))return;var D=aDef(o,k);if(!D)return;var R=Math.min(2,(B-A)/2),a=(o.auto&&o.auto[k])||[],fresh=!a.length;
+  var pts=[{s:A,v:0},{s:A+R,v:1},{s:B-R,v:1},{s:B,v:0}];if(R>=(B-A)/2-1e-9)pts.splice(2,1);
+  o.auto=o.auto||{};o.auto[k]=aSort(a.filter(function(p){return p.s<A-1e-6||p.s>B+1e-6;}).concat(pts));alEdited(o,k,fresh);alRender();toast((nm||'Part')+': effect on, dry everywhere else. Tap ↶ to undo.',2200);}
