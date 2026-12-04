@@ -1,17 +1,24 @@
 var mxKeepSheet=false,MIX={rAm:false,rBm:false,tgt:'stream',custom:-14,match:false,last:null},mxBulk=false,mxSel=null,mxEls=[],RKEY=null;
 var MXTG=[['stream','Streaming',-14],['apple','Apple',-16],['loud','Loud',-9],['podcast','Podcast',-16],['custom','Custom',null]];
-var INSDEF={eq:{n:'EQ',p:{hp:20,lo:0,mf:1000,mid:0,hi:0,lp:20000}},comp:{n:'Comp',p:{thr:-18,ratio:3,att:0.01,rel:0.15,mk:0,key:-1,amt:9,krel:0.15,kin:1,kmode:0}},sat:{n:'Sat',p:{drive:6,out:-3}},gate:{n:'Gate',p:{thr:-40,floor:-40}},dly:{n:'Delay',p:{time:0.25,fb:0.3,mix:0.25}},lofi:{n:'Lo-Fi',p:{bits:8,rate:48000,tone:6000,mix:1}}};
-var INSP={hp:['Low cut',20,1000,'hz'],lo:['Low',-15,15,'db'],mf:['Mid freq',200,6000,'hz'],mid:['Mid',-15,15,'db'],hi:['High',-15,15,'db'],lp:['High cut',1500,20000,'hz'],thr:['Threshold',-60,0,'db'],ratio:['Ratio',1,20,'x'],att:['Attack',0.001,0.1,'ms'],rel:['Release',0.03,1,'ms'],mk:['Makeup',0,18,'db'],amt:['Duck depth',0,24,'db'],krel:['Duck release',0.04,0.6,'ms'],drive:['Drive',0,30,'db'],out:['Output',-18,6,'db'],floor:['Range',-80,0,'db'],time:['Time',0.02,1.5,'ms'],fb:['Feedback',0,0.9,'%'],mix:['Mix',0,1,'%'],bits:['Bits',4,16,'bit'],rate:['Rate',1000,48000,'hz'],tone:['Tone',500,20000,'hz']};
+var INSDEF={eq:{n:'EQ',p:{hp:20,lo:0,mf:1000,mid:0,hi:0,lp:20000}},comp:{n:'Comp',p:{thr:-18,ratio:3,att:0.01,rel:0.15,mk:0,key:-1,amt:9,krel:0.15,kin:1,kmode:0}},sat:{n:'Sat',p:{drive:6,out:-3}},gate:{n:'Gate',p:{thr:-40,floor:-40}},dly:{n:'Delay',p:{time:0.25,fb:0.3,mix:0.25}},lofi:{n:'Lo-Fi',p:{bits:8,rate:48000,tone:6000,mix:0.5,chp:400,clp:3000,cdrv:0.2}},tel:{n:'Telephone',p:{mix:0.5,chp:400,clp:3000,cdrv:0.2}}};
+/* character inserts: Mix up front, the shape controls behind a disclosure */
+var INSADV={chp:1,clp:1,cdrv:1};
+var INSP={hp:['Low cut',20,1000,'hz'],lo:['Low',-15,15,'db'],mf:['Mid freq',200,6000,'hz'],mid:['Mid',-15,15,'db'],hi:['High',-15,15,'db'],lp:['High cut',1500,20000,'hz'],thr:['Threshold',-60,0,'db'],ratio:['Ratio',1,20,'x'],att:['Attack',0.001,0.1,'ms'],rel:['Release',0.03,1,'ms'],mk:['Makeup',0,18,'db'],amt:['Duck depth',0,24,'db'],krel:['Duck release',0.04,0.6,'ms'],drive:['Drive',0,30,'db'],out:['Output',-18,6,'db'],floor:['Range',-80,0,'db'],time:['Time',0.02,1.5,'ms'],fb:['Feedback',0,0.9,'%'],mix:['Mix',0,1,'%'],bits:['Bits',4,16,'bit'],rate:['Rate',1000,48000,'hz'],tone:['Tone',500,20000,'hz'],chp:['High-pass',100,1000,'hz'],clp:['Low-pass',1500,8000,'hz'],cdrv:['Drive',0,1,'%']};
+function drvCurve(d){var n=2048,c=new Float32Array(n),k=1+d*4;for(var i=0;i<n;i++){var x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/k;}return c;}
 function mixLoad(d){d=d&&typeof d==='object'?d:{};MIX.rAm=!!d.rAm;MIX.rBm=!!d.rBm;MIX.tgt=MXTG.some(function(x){return x[0]===d.tgt;})?d.tgt:'stream';MIX.custom=isFinite(+d.custom)&&d.custom!=null?clamp(+d.custom,-30,-5):-14;MIX.match=!!d.match;MT.tgt=mxTgtVal();}
 function mxTgtVal(){var e=MXTG.filter(function(x){return x[0]===MIX.tgt;})[0]||MXTG[0];return e[2]==null?MIX.custom:e[2];}
 function insNorm(a){if(!Array.isArray(a))return [];var used={};var out=a.filter(function(s){return s&&INSDEF[s.type];}).slice(0,4).map(function(s,j){var id=s.id!=null&&isFinite(+s.id)&&!used[+s.id]?+s.id:null;if(id==null){id=used[j]?null:j;if(id==null){id=0;while(used[id])id++;}}used[id]=1;var r=insNorm1(s);r.id=id;return r;});return out;}
-function insNorm1(s){var p={},D=INSDEF[s.type].p;for(var k in D){var v=s.p&&s.p[k]!=null?+s.p[k]:D[k];if(!isFinite(v))v=D[k];if(INSP[k])v=clamp(v,k==='key'?-1:INSP[k][1],INSP[k][2]);p[k]=v;}p.key=s.p&&isFinite(+s.p.key)?Math.round(+s.p.key):-1;return {type:s.type,on:s.on!==false,p:p};}
+function insNorm1(s){var p={},D=INSDEF[s.type].p,sp=s.p;
+  /* a Lo-Fi insert saved before the shape controls existed keeps its old sound: full wet as stored, shape filters off, no drive */
+  if(s.type==='lofi'&&sp&&typeof sp==='object'&&sp.chp==null&&sp.bits!=null){sp=Object.assign({},sp,{chp:100,clp:8000,cdrv:0});if(sp.mix==null)sp.mix=1;}
+  for(var k in D){var v=sp&&sp[k]!=null?+sp[k]:D[k];if(!isFinite(v))v=D[k];if(INSP[k])v=clamp(v,k==='key'?-1:INSP[k][1],INSP[k][2]);p[k]=v;}p.key=s.p&&isFinite(+s.p.key)?Math.round(+s.p.key):-1;return {type:s.type,on:s.on!==false,p:p};}
 function mxOn(t,any){return any?!!t.solo:!t.mute;}
 var MXC={};function mxCurve(k){if(MXC[k])return MXC[k];var n=1025,c=new Float32Array(n);for(var i=0;i<n;i++){var x=i/(n-1)*2-1;c[i]=k==='abs'?Math.abs(x):k==='sat'?Math.tanh(4*x):k==='env'?(x>0?Math.tanh(3*x)/Math.tanh(3):0):(x<=0.5?0:(function(u){return u*u*(3-2*u);})(Math.min(1,(x-0.5)/0.5)));}c[(n-1)/2]=0;return (MXC[k]=c);}
 function roSkip(ti){return renderOnly!=null&&ti!==renderOnly&&!(RKEY&&RKEY[ti]);}
 function mxKeysOf(ti){var o={},t=tracks[ti];(t&&t.ins||[]).forEach(function(s){if(s.on&&s.type==='comp'&&s.p.key>=0)o[s.p.key]=1;});return o;}
 function mxSendRoute(t,n){n=n||t.n;if(!n||!n.preM)return;var sp=t.spre||{};[['sr','a'],['sd','b']].forEach(function(q){var d=n[q[0]];try{n.post.disconnect(d);}catch(e){}try{n.preM.disconnect(d);}catch(e){}(sp[q[1]]?n.preM:n.post).connect(d);});}
 function insTear(n){(n.insN||[]).forEach(function(o){if(o.osc){try{o.osc.stop();}catch(e){}}if(o.tap){try{o.tap.src.disconnect(o.tap.dst);}catch(e){}}(o.all||[]).forEach(function(x){try{x.disconnect();}catch(e){}});});n.insN=[];try{n.insIn.disconnect();}catch(e){}}
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.classList&&d.classList.contains('mxshape')){MIX.shOpen=MIX.shOpen||{};MIX.shOpen[d.getAttribute('data-j')]=d.open;}},true);
 function insMake(s,ti){var p=s.p,o={all:[]},a=function(x){o.all.push(x);return x;},sh=function(k){var w=a(ctx.createWaveShaper());w.curve=mxCurve(k);return w;};
   if(s.type==='eq'){o.hp=a(BQ('highpass',20,0.707));o.lo=a(BQ('lowshelf',120,0.7));o.md=a(BQ('peaking',1000,1));o.hi=a(BQ('highshelf',8000,0.7));o.lp=a(BQ('lowpass',20000,0.707));o.hp.connect(o.lo);o.lo.connect(o.md);o.md.connect(o.hi);o.hi.connect(o.lp);o.in=o.hp;o.out=o.lp;}
   else if(s.type==='comp'){o.c=a(ctx.createDynamicsCompressor());o.mk=a(G(1));o.dk=a(G(1));o.c.connect(o.mk);o.mk.connect(o.dk);o.in=o.c;o.out=o.dk;
@@ -20,16 +27,21 @@ function insMake(s,ti){var p=s.p,o={all:[]},a=function(x){o.all.push(x);return x
       if(p.kmode){/* onset key: kick band 40-120 Hz, fast envelope minus 1.6x the slow one (an adaptive threshold: sustain and leakage stay below it, only hits drive the gain) */o.kh=a(BQ('highpass',40,0.7));kt.n.keyT.connect(o.kh);o.kh.connect(o.kf);o.tap={src:kt.n.keyT,dst:o.kh};}else{kt.n.keyT.connect(o.kf);o.tap={src:kt.n.keyT,dst:o.kf};}o.kf.connect(o.rc);o.rc.connect(o.fl);o.rc.connect(o.sl);o.fl.connect(o.fg);o.sl.connect(o.sg);o.fg.connect(o.sens);o.sg.connect(o.sens);o.sens.connect(o.sh);o.sh.connect(o.dep);o.dep.connect(o.dk.gain);}}
   else if(s.type==='sat'){o.pre=a(G(1));o.ws=sh('sat');o.ws.oversample='2x';o.post=a(G(1));o.pre.connect(o.ws);o.ws.connect(o.post);o.in=o.pre;o.out=o.post;}
   else if(s.type==='gate'){o.in=a(G(1));o.vca=a(G(0));o.in.connect(o.vca);o.out=o.vca;o.rc=sh('abs');o.fl=a(BQ('lowpass',40,0.6));o.sens=a(G(1));o.sh=sh('gate');o.gg=a(G(1));o.in.connect(o.rc);o.rc.connect(o.fl);o.fl.connect(o.sens);o.sens.connect(o.sh);o.sh.connect(o.gg);o.gg.connect(o.vca.gain);}
-  else if(s.type==='lofi'){/* Lo-Fi FX reused as an insert: crushCurve quantiser, sample-rate reduction (images of a pulse-train AM, as a sample-and-hold makes), 2-pole tone, dry/wet */
-    o.in=a(G(1));o.out=a(G(1));o.dry=a(G(1));o.wet=a(G(0));o.sh=a(ctx.createWaveShaper());o.sh.curve=crushCurve(p.bits);o.am=a(G(1));o.tone=a(BQ('lowpass',6000,0.707));o.tone2=a(BQ('lowpass',6000,0.707));
-    o.in.connect(o.dry);o.dry.connect(o.out);o.in.connect(o.sh);o.sh.connect(o.am);o.am.connect(o.tone);o.tone.connect(o.tone2);o.tone2.connect(o.wet);o.wet.connect(o.out);}
+  else if(s.type==='lofi'||s.type==='tel'){/* Lo-Fi FX reused as an insert: crushCurve quantiser, sample-rate reduction (images of a pulse-train AM, as a sample-and-hold makes), 2-pole tone;
+       then (Lo-Fi and Telephone) 4-pole high-pass, 4-pole low-pass, tanh drive; dry/wet Mix (at 0% the wet gain is 0 and the dry path is unity) */
+    o.in=a(G(1));o.out=a(G(1));o.dry=a(G(1));o.wet=a(G(0));o.in.connect(o.dry);o.dry.connect(o.out);var hd=o.in;
+    if(s.type==='lofi'){o.sh=a(ctx.createWaveShaper());o.sh.curve=crushCurve(p.bits);o.am=a(G(1));o.tone=a(BQ('lowpass',6000,0.707));o.tone2=a(BQ('lowpass',6000,0.707));o.in.connect(o.sh);o.sh.connect(o.am);o.am.connect(o.tone);o.tone.connect(o.tone2);hd=o.tone2;}
+    o.hp1=a(BQ('highpass',400,0.707));o.hp2=a(BQ('highpass',400,0.707));o.lp1=a(BQ('lowpass',3000,0.707));o.lp2=a(BQ('lowpass',3000,0.707));o.dv=a(ctx.createWaveShaper());
+    hd.connect(o.hp1);o.hp1.connect(o.hp2);o.hp2.connect(o.lp1);o.lp1.connect(o.lp2);o.lp2.connect(o.dv);o.dv.connect(o.wet);o.wet.connect(o.out);}
   else{o.in=a(G(1));o.out=a(G(1));o.dry=a(G(1));o.d=a(ctx.createDelay(2));o.lp=a(BQ('lowpass',5000,0.7));o.fb=a(G(0));o.wet=a(G(0));o.in.connect(o.dry);o.dry.connect(o.out);o.in.connect(o.d);o.d.connect(o.lp);o.lp.connect(o.wet);o.wet.connect(o.out);o.lp.connect(o.fb);o.fb.connect(o.d);}
   return o;}
 function insApply(t,j){var s=t.ins&&t.ins[j],o=t.n&&t.n.insN&&t.n.insN[j];if(!s||!o||!o.all)return;var p=s.p,now=ctx.currentTime,ny=ctx.sampleRate/2,set=function(pr,v){if(offlineRender){pr.cancelScheduledValues(0);pr.setValueAtTime(v,0);}else pr.setTargetAtTime(v,now,0.02);};
   if(s.type==='eq'){set(o.hp.frequency,p.hp<=20.5?10:p.hp);set(o.lo.gain,p.lo);set(o.md.frequency,p.mf);set(o.md.gain,p.mid);set(o.hi.gain,p.hi);set(o.lp.frequency,p.lp>=19900?ny:Math.min(p.lp,ny));}
   else if(s.type==='comp'){o.c.threshold.value=p.thr;o.c.ratio.value=p.ratio;o.c.knee.value=6;o.c.attack.value=p.att;o.c.release.value=p.rel;set(o.mk.gain,dbg(p.mk));if(o.dep){set(o.dep.gain,-(1-dbg(-p.amt)));set(o.sens.gain,3*clamp(isFinite(+p.kin)?+p.kin:1,0.25,40));if(p.kmode){set(o.kf.frequency,120);set(o.fg.gain,1);set(o.sg.gain,-1.6);set(o.sl.frequency,3);}set(o.sl.frequency,0.35/p.krel);}}
   else if(s.type==='sat'){set(o.pre.gain,dbg(p.drive)/4);set(o.post.gain,dbg(p.out));}
-  else if(s.type==='lofi'){if(o.bits!==p.bits){o.sh.curve=crushCurve(p.bits);o.bits=p.bits;}insLfRate(o,p.rate);set(o.tone.frequency,Math.min(p.tone,ny*0.95));set(o.tone2.frequency,Math.min(p.tone,ny*0.95));set(o.dry.gain,1-p.mix);set(o.wet.gain,p.mix);}
+  else if(s.type==='lofi'||s.type==='tel'){var lf=s.type==='lofi';if(lf){if(o.bits!==p.bits){o.sh.curve=crushCurve(p.bits);o.bits=p.bits;}insLfRate(o,p.rate);set(o.tone.frequency,Math.min(p.tone,ny*0.95));set(o.tone2.frequency,Math.min(p.tone,ny*0.95));}
+    var hf=lf&&p.chp<=100.5?10:p.chp,lq=Math.min(lf&&p.clp>=7999.5?ny:p.clp,ny*0.95);set(o.hp1.frequency,hf);set(o.hp2.frequency,hf);set(o.lp1.frequency,lq);set(o.lp2.frequency,lq);
+    if(o.cd!==p.cdrv){o.cd=p.cdrv;o.dv.curve=p.cdrv>0.001?drvCurve(p.cdrv):null;}set(o.dry.gain,1-p.mix);set(o.wet.gain,p.mix);}
   else if(s.type==='gate'){var fl=dbg(p.floor);set(o.vca.gain,fl);set(o.gg.gain,1-fl);set(o.sens.gain,dbg(-p.thr));}
   else{set(o.d.delayTime,p.time);set(o.fb.gain,p.fb);set(o.wet.gain,p.mix);}}
 function insLfRate(o,rate){var sr=ctx.sampleRate,fr=Math.round(rate);if(o.fr===fr)return;o.fr=fr;if(o.osc){try{o.osc.stop();o.osc.disconnect();}catch(e){}o.osc=null;}if(fr>=sr/2-1)return;
@@ -61,12 +73,14 @@ function mxCol(i){var t=tracks[i],k=t.kind,nm=t.name||'';return /drum|kit|beat/i
 function mxRender(){var R=$('#mxR');if(!R||!MIX)return;
   var h=tracks.map(function(t,i){return mxStrip(String(i),t.name,mxCol(i),'t');}).join('')+mxStrip('rA','A Rev','#9AA0B4','r')+mxStrip('rB','B Dly','#9AA0B4','r')+mxStrip('mst','Master','#D4FF3A','m');
   R.innerHTML=h;$$('#mxR .fdr').forEach(function(el){mxDrag(el,'f');mxPaintF(el,el.getAttribute('data-fdr'));});$$('#mxR .knob').forEach(function(el){mxDrag(el,'k');mxKnobPaint(el);});
-  $('#mxTg').innerHTML=MXTG.map(function(x){return '<button data-mxt="'+x[0]+'" aria-pressed="'+(MIX.tgt===x[0])+'">'+x[1]+(x[2]!=null?' '+String(x[2]).replace('-','−'):'')+'</button>';}).join('');
+  $('#mxTg').innerHTML=MXTG.map(function(x){return '<button data-mxt="'+x[0]+'" aria-pressed="'+(MIX.tgt===x[0])+'">'+x[1]+(x[2]!=null?' '+String(x[2]).replace('-','−')+' LUFS':'')+'</button>';}).join('');
+  var tn=$('#mxTgN');if(!tn){tn=document.createElement('p');tn.id='mxTgN';tn.className='note';$('#mxTg').parentNode.insertBefore(tn,$('#mxTg').nextSibling);}
+  tn.textContent=(MIX.match?'Export will land at ':'Match target on export is off, so the export follows the Master fader. With it on, the export lands at ')+tgtNote(mxTgtVal())+'. Ceiling '+dec(Math.min(P.ceil?P.ceil.v:TP_DEF,TP_DEF),1)+' dBTP.';
   var cu=$('#mxCu');cu.hidden=MIX.tgt!=='custom';cu.value=MIX.custom;$('#mxMatch').checked=!!MIX.match;mxLastTxt();
   if(ctx&&N.mL)trackMeters();
   mxEls=[];$$('#mxR .mxs').forEach(function(s){var f=s.querySelector('.fdr'),k=f.getAttribute('data-fdr');mxEls.push({k:k,f:f,pk:s.querySelector('.pk'),rm:s.querySelector('.rm'),h:0});});
   if(mxSel!=null&&!mxKeepSheet)mxSheet(mxSel);}
-function mxLastTxt(){var l=MIX.last,e=$('#mxLast');if(!e)return;e.textContent=l?'Last export: '+dec(l.lu,1)+' LUFS (target '+l.tgt+'), true peak '+dec(l.tp,1)+' dBTP, clean gain '+(l.gain>0?'+':'')+dec(l.gain,1)+' dB.':'';}
+function mxLastTxt(){var l=MIX.last,e=$('#mxLast');if(!e)return;e.textContent=l?'Last export: '+dec(l.lu,1)+' LUFS (target '+l.tgt+'), true peak '+dec(l.tp,1)+' dBTP, clean gain '+(l.gain>0?'+':'')+dec(l.gain,1)+' dB'+(l.lra!=null?', LRA '+dec(l.lra,1)+' LU. '+lraWarn(l.lra):'.'):'';}
 function mxAn(k){if(k==='rA'||k==='rB'){var nm=k==='rA'?'mxAA':'mxAB',src=k==='rA'?N.wet:N.dmerge;if(!N[nm]&&src&&!offlineRender){N[nm]=ctx.createAnalyser();N[nm].fftSize=256;src.connect(N[nm]);}return N[nm];}if(k==='mst')return N.an;var t=tracks[+k];return t&&t.n?t.n.an:null;}
 var mxBuf=new Float32Array(1024);
 function mxTick(st,pk){if(!mxEls.length||!ctx)return;mxEls.forEach(function(e){var an=mxAn(e.k);if(an){var n=Math.min(an.fftSize,1024),b=mxBuf.subarray(0,n);an.getFloatTimeDomainData(b);var p=0,s=0;for(var j=0;j<n;j++){var v=b[j];s+=v*v;if(v<0)v=-v;if(v>p)p=v;}
@@ -99,7 +113,9 @@ function mxSheet(k){mxSel=k;var S=$('#mxSheet'),B=$('#mxBk');if(k==null){S.hidde
     '<span class="kicker">Inserts '+(t.ins||[]).length+'/4 · top to bottom, before the fader</span>'+
     (t.ins||[]).map(function(s,j){var D=INSDEF[s.type];return '<div class="fx mxis"><div class="row"><strong>'+(j+1)+' · '+D.n+'</strong><div class="row" style="gap:4px"><button class="mv" data-mxon="'+j+'" aria-pressed="'+s.on+'" aria-label="'+D.n+' on">'+(s.on?'On':'Off')+'</button><button class="mv" data-mxup="'+j+'" aria-label="Move up"'+(j?'':' disabled')+'>↑</button><button class="mv" data-mxdn="'+j+'" aria-label="Move down"'+(j<t.ins.length-1?'':' disabled')+'>↓</button><button class="mv" data-mxdel="'+j+'" aria-label="Remove '+D.n+'">✕</button></div></div>'+
       (s.type==='comp'?'<label class="ctl"><span>Sidechain key (ducks this track)</span><select data-mxkey="'+j+'"><option value="-1">None</option>'+tracks.map(function(x,q){return q===i?'':'<option value="'+q+'"'+(s.p.key===q?' selected':'')+'>'+escH(x.name)+'</option>';}).join('')+'</select></label>':'')+
-      Object.keys(D.p).filter(function(pk){return pk!=='key'&&!(s.type==='comp'&&(pk==='amt'||pk==='krel')&&s.p.key<0);}).map(function(pk){var d=INSP[pk];return rg(d[0],'data-mxip="'+pk+'" data-j="'+j+'"',d[1],d[2],({hz:1,db:0.1,ms:0.001,'%':0.01,x:0.1,bit:1})[d[3]],s.p[pk],mxP(pk,s.p[pk]));}).join('')+'</div>';}).join('')+
+      (function(){var one=function(pk){var d=INSP[pk];return rg(d[0],'data-mxip="'+pk+'" data-j="'+j+'"',d[1],d[2],({hz:1,db:0.1,ms:0.001,'%':0.01,x:0.1,bit:1})[d[3]],s.p[pk],mxP(pk,s.p[pk]));},
+        ks=Object.keys(D.p).filter(function(pk){return pk!=='key'&&!(s.type==='comp'&&(pk==='amt'||pk==='krel')&&s.p.key<0);}),adv=ks.filter(function(pk){return INSADV[pk];});
+        return ks.filter(function(pk){return !INSADV[pk];}).map(one).join('')+(adv.length?'<details class="dpro mxshape" data-j="'+j+'"'+(MIX.shOpen&&MIX.shOpen[j]?' open':'')+'><summary>Shape: high-pass, low-pass, drive</summary>'+adv.map(one).join('')+'</details>':'');})()+'</div>';}).join('')+
     ((t.ins||[]).length<4?'<div class="btns">'+Object.keys(INSDEF).map(function(ty){return '<button class="btn" data-mxadd="'+ty+'">+ '+INSDEF[ty].n+'</button>';}).join('')+'</div>':'');}
   S.innerHTML=h;S.setAttribute('data-k',k);}
 function mxInsChange(i,fn){var t=tracks[i];t.ins=insNorm(t.ins);fn(t);ensureAudio();insBuild(t,i);markDirty();mxRender();}
@@ -145,6 +161,6 @@ function mxMatch(m,sr){var tgt=mxTgtVal(),ceil=Math.min(P.ceil?P.ceil.v:-1,-1),L
   var test=function(d){var g=dbg(d),c=[new Float32Array(m[0].length),new Float32Array(m[1].length)];for(var i=0;i<c[0].length;i++){c[0][i]=m[0][i]*g;c[1][i]=m[1][i]*g;}jsMaster(c,sr,ceil);return {lu:loudness(c,sr),c:c,d:d};};
   var a=test(clamp(tgt-L0,-40,30)),b=null;
   for(var it=0;it<4&&Math.abs(a.lu-tgt)>0.12;it++){var sl=b?clamp((a.lu-b.lu)/((a.d-b.d)||1e-3),0.15,1.2):1,nd=clamp(a.d+(tgt-a.lu)/sl,-40,30);b=a;a=test(nd);}
-  m[0].set(a.c[0]);m[1].set(a.c[1]);m.gr=a.c.gr;MIX.last={lu:a.lu,tp:truePeak(a.c),gain:a.d,tgt:tgt};setTimeout(mxLastTxt,0);}
+  m[0].set(a.c[0]);m[1].set(a.c[1]);m.gr=a.c.gr;MIX.last={lu:a.lu,tp:a.c.tp!=null?a.c.tp:truePeak(a.c),gain:a.d,tgt:tgt,lra:lraOf(a.c,sr)};setTimeout(mxLastTxt,0);}
 
 /* ---------- PROJECTS ---------- */

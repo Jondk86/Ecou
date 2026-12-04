@@ -2,7 +2,7 @@
    Heavy DSP (reverb convolution, master EQ on the wet, match-to-target, WAV encode, CRC) runs in a Worker; each finished file becomes a Blob
    right away so the browser can page it out; the zip is just a list of Blob parts (stored, no compression). */
 var DAWX={busy:false,cancel:false,bits:32,gain:1,fx:'print',arm:0,w:null,wq:{},wid:0,last:null,info:null};
-var DAWFN=['fftInit','fft','fftConvolve','biq','jsMaster','softClipCurve','loudness','kFilter','kCoefs','mxMatch','truePeak','dbg','clamp'];
+var DAWFN=['lraOf','fftInit','fft','fftConvolve','biq','jsMaster','softClipCurve','loudness','kFilter','kCoefs','mxMatch','truePeak','dbg','clamp'];
 function dawWorkerMain(){
   var CT=new Uint32Array(256);for(var q=0;q<256;q++){var c0=q;for(var k0=0;k0<8;k0++)c0=c0&1?0xEDB88320^(c0>>>1):c0>>>1;CT[q]=c0>>>0;}
   function crc(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
@@ -23,15 +23,15 @@ function dawWorkerMain(){
     var off=d.off||0,L=Math.min(len,n-off),f=Math.floor(sr*0.05),pk=0,out=[m[0].slice(off,off+L),m[1].slice(off,off+L)];
     if(L<len){out=out.map(function(x){var y=new Float32Array(len);y.set(x);return y;});}
     out.forEach(function(x){for(var j=0;j<f&&j<L;j++)x[L-1-j]*=j/f;for(var q2=0;q2<x.length;q2++){var a=x[q2]<0?-x[q2]:x[q2];if(a>pk)pk=a;}});
-    if(d.hold){HOLD={out:out,sr:sr,bits:d.bits};return {wav:new Uint8Array(0),crc:0,len:len,peak:pk,last:d.match?MIX.last:null};}
+    if(d.hold){HOLD={out:out,sr:sr,bits:d.bits};return {wav:new Uint8Array(0),crc:0,len:len,peak:pk,last:d.match?MIX.last:null,tp:truePeak(out),lra:lraOf(out,sr)};}
     return enc(out,sr,d.bits,d.gain,len,pk);}
   var HOLD=null;
   function enc(out,sr,bits,g,len,pk){if(g!=null&&g!==1)out.forEach(function(x){for(var j=0;j<x.length;j++)x[j]*=g;});var u=wav(out,sr,bits);return {wav:u,crc:crc(u),len:len,peak:pk*(g==null?1:g)};}
   self.onmessage=function(e){var d=e.data,r;try{if(d.crcOnly){var b=d.crcOnly;self.postMessage({id:d.id,crc:crc(b),wav:b},[b.buffer]);return;}if(d.enc){var H=HOLD;HOLD=null;r=enc(H.out,H.sr,H.bits,d.gain,H.out[0].length,d.peak);}else r=proc(d);}catch(err){self.postMessage({id:d.id,err:String(err&&err.stack||err)});return;}
-    self.postMessage({id:d.id,wav:r.wav,crc:r.crc,len:r.len,peak:r.peak,last:r.last||null},[r.wav.buffer]);};
+    self.postMessage({id:d.id,wav:r.wav,crc:r.crc,len:r.len,peak:r.peak,last:r.last||null,tp:r.tp,lra:r.lra},[r.wav.buffer]);};
 }
 function dawW(){if(DAWX.w)return DAWX.w;
-  var F={fftInit:fftInit,fft:fft,fftConvolve:fftConvolve,biq:biq,jsMaster:jsMaster,softClipCurve:softClipCurve,loudness:loudness,kFilter:kFilter,kCoefs:kCoefs,mxMatch:mxMatch,truePeak:truePeak,dbg:dbg,clamp:clamp};
+  var F={lraOf:lraOf,fftInit:fftInit,fft:fft,fftConvolve:fftConvolve,biq:biq,jsMaster:jsMaster,softClipCurve:softClipCurve,loudness:loudness,kFilter:kFilter,kCoefs:kCoefs,mxMatch:mxMatch,truePeak:truePeak,dbg:dbg,clamp:clamp};
   var src=DAWFN.map(function(n){return 'var '+n+'='+F[n].toString()+';';}).join('\n')+'\nvar P={ceil:{v:-1}},TGT=-14,MIX={};function mxTgtVal(){return TGT;}function mxLastTxt(){}\n('+dawWorkerMain.toString()+')();';
   var w=new Worker(URL.createObjectURL(new Blob([src],{type:'application/javascript'})));
   w.onmessage=function(e){var q=DAWX.wq[e.data.id];delete DAWX.wq[e.data.id];if(!q)return;if(e.data.err)q.rej(new Error(e.data.err));else q.res(e.data);};
@@ -130,7 +130,9 @@ function dawGo(){
   .then(function(r){chk();len=r.len;var p0=r.peak;if(r.last){MIX.last=r.last;DAWX.match=r.last;try{mxLastTxt();}catch(e){}}
     /* 24-bit cannot go above 0 dBFS: one common trim for master and every stem (same dB), so nothing clips and the stems still sum to the master */
     DAWX.gain=1;if(DAWX.bits!==32&&p0>0.891){var db=Math.ceil((20*Math.log10(p0)+1)*10)/10;DAWX.gain=Math.pow(10,-db/20);}
-    return dawCall({enc:true,gain:DAWX.gain,peak:p0});})
+    /* spec 4: the master (matched or pre-limiter, float or 24-bit) never leaves above 0.0 dBTP; lowering is one common trim, so the stems still sum to it */
+    var tpm=r.tp+20*Math.log10(DAWX.gain);DAWX.tp=tpm;DAWX.lra=r.lra;
+    return tpGate(tpm).then(function(ok){if(!ok)throw new Error('cancel');if(tpm>TP_MAX){DAWX.gain*=Math.pow(10,(TP_DEF-0.02-tpm)/20);DAWX.tp=TP_DEF-0.02;}return dawCall({enc:true,gain:DAWX.gain,peak:p0});});})
   .then(function(r){chk();pk(masterName,r.peak);Z.add(masterName,new Blob([r.wav]),r.crc);stage++;
     var chain=Promise.resolve();
     idx.forEach(function(i){chain=chain.then(function(){chk();var t=tracks[i],nm='Stem '+(stage)+'/'+(total-2)+' · '+t.name;dawStat(nm+'…',stage/total);

@@ -87,7 +87,7 @@ function smRender(){var out=$('#docOut');if(!out||!DOC.res||!SM.sig||SM.sig!==sm
     '<label class="sm-l"><span>Level <output id="smGo'+j+'">'+smDb(s.g[j])+'</output></span><input type="range" min="-6" max="6" step="0.5" value="'+s.g[j]+'" data-smg="'+j+'" aria-label="'+SMN[k]+' level"></label>'+
     '<label class="sm-l"><span>'+cc[0]+' <output id="smCo'+j+'">'+smCh(j)+'</output></span><input type="range" min="-1" max="1" step="0.05" value="'+s.c[j]+'" data-smc="'+j+'" aria-label="'+SMN[k]+' '+cc[0]+'"></label>'+
     '<p class="note sm-mv" id="smM'+j+'"'+(smMoveTxt(j)?'':' hidden')+'>'+smMoveTxt(j)+'</p><p class="note warn sm-w" id="smW'+j+'"'+(smWarnTxt(j)?'':' hidden')+'>'+smWarnTxt(j)+'</p></div>';});
-  h+='</div><div class="seg" id="smTgt" role="group" aria-label="Loudness target">'+DOCTG.map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+
+  h+='</div><div class="seg" id="smTgt" role="group" aria-label="Loudness target">'+DOCTG.map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+docTgtNote()+
     '<div class="btns"><button class="btn" id="smReset">Reset stems</button><button class="btn primary" id="smGo">Master it</button></div><div id="smAB"></div>'+
     '<details class="dpro" id="smPro"><summary>Pro: inserts, sends, sidechain, automation</summary>'+
     '<label class="chk"><span>Master chain on (EQ, glue, limiter)</span><input type="checkbox" id="smChain"'+(s.bypass?'':' checked')+'></label>'+
