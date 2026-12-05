@@ -35,7 +35,7 @@ function smPick(){var f=$('#smFile');if(f)f.click();}
 /* the one entry for all three buttons */
 function smOpen(file){if(!file)return Promise.resolve();if(DOC.busy||TRX.busy||SM.busy){toast('Busy: wait for the current job or cancel it.');return Promise.resolve();}
   subGo('doctor');smStopP();SM.st=null;SM.lu=null;SM.state='';SM.sig='';var c=$('#smCard');if(c)c.remove();
-  return docImport(file).then(function(){if(!DOC.res)return;SM.sig=smSig();SM.set=smRestore();smRender();return smSplit();});}
+  return docImport(file).then(function(){if(!DOC.res)return;SM.orig={L:DOC.L,R:DOC.R,sr:DOC.sr,name:DOC.name,res:DOC.res};SM.sig=smSig();SM.set=smRestore();smRender();return smSplit();});}
 /* a question inside the splitter overlay; resolves true/false */
 function smAsk(title,html,yes,no){return new Promise(function(res){var box=$('#trxOvSec');$('#trxOvRun').hidden=true;box.hidden=false;$('#trxOvT').textContent=title;
   box.innerHTML='<p class="note" style="margin:0">'+html+'</p><div class="btns"><button class="btn" id="smAskNo">'+no+'</button><button class="btn primary" id="smAskGo">'+yes+'</button></div>';
@@ -87,7 +87,7 @@ function smRender(){var out=$('#docOut');if(!out||!DOC.res||!SM.sig||SM.sig!==sm
     '<label class="sm-l"><span>Level <output id="smGo'+j+'">'+smDb(s.g[j])+'</output></span><input type="range" min="-6" max="6" step="0.5" value="'+s.g[j]+'" data-smg="'+j+'" aria-label="'+SMN[k]+' level"></label>'+
     '<label class="sm-l"><span>'+cc[0]+' <output id="smCo'+j+'">'+smCh(j)+'</output></span><input type="range" min="-1" max="1" step="0.05" value="'+s.c[j]+'" data-smc="'+j+'" aria-label="'+SMN[k]+' '+cc[0]+'"></label>'+
     '<p class="note sm-mv" id="smM'+j+'"'+(smMoveTxt(j)?'':' hidden')+'>'+smMoveTxt(j)+'</p><p class="note warn sm-w" id="smW'+j+'"'+(smWarnTxt(j)?'':' hidden')+'>'+smWarnTxt(j)+'</p></div>';});
-  h+='</div><div class="seg" id="smTgt" role="group" aria-label="Loudness target">'+DOCTG.map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+docTgtNote()+
+  h+='</div><div class="seg" id="smTgt" role="group" aria-label="Loudness target">'+DOCTG.map(function(t){return '<button data-tg="'+t[0]+'" aria-pressed="'+(DOC.tgt===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>'+docTgtNote('smTgtN')+
     '<div class="btns"><button class="btn" id="smReset">Reset stems</button><button class="btn primary" id="smGo">Master it</button></div><div id="smAB"></div>'+
     '<details class="dpro" id="smPro"><summary>Pro: inserts, sends, sidechain, automation</summary>'+
     '<label class="chk"><span>Master chain on (EQ, glue, limiter)</span><input type="checkbox" id="smChain"'+(s.bypass?'':' checked')+'></label>'+
@@ -99,7 +99,7 @@ function smRender(){var out=$('#docOut');if(!out||!DOC.res||!SM.sig||SM.sig!==sm
   $$('#smCard [data-smc]').forEach(function(el){el.addEventListener('input',function(){var j=+el.getAttribute('data-smc');s.c[j]=clamp(+el.value,-1,1);$('#smCo'+j).textContent=smCh(j);smWarn(j);smStoreSoon();});});
   $$('#smCard [data-smed]').forEach(function(b){b.addEventListener('click',function(){cfxStemOpen(b.getAttribute('data-smed'));});});
   $$('#smCard [data-smsolo]').forEach(function(b){b.addEventListener('click',function(){smSolo(b.getAttribute('data-smsolo'));});});
-  $$('#smTgt button').forEach(function(b){b.addEventListener('click',function(){DOC.tgt=+b.getAttribute('data-tg');$$('#smTgt button,#docTgt button').forEach(function(x){x.setAttribute('aria-pressed',String(+x.getAttribute('data-tg')===DOC.tgt));});});});
+  $$('#smTgt button').forEach(function(b){b.addEventListener('click',function(){docTgtSet(+b.getAttribute('data-tg'));});});
   $('#smReset').addEventListener('click',function(){var by=s.bypass;SM.set=smDef();SM.set.bypass=by;SM.duck=false;smStore();smRender();});
   $('#smGo').addEventListener('click',smMaster);$('#smChain').addEventListener('change',function(e){s.bypass=!e.target.checked;smStore();});if($('#smDuck'))$('#smDuck').addEventListener('change',function(e){SM.duck=e.target.checked;});
   $('#smStudio').addEventListener('click',smStudio);$('#smProj').addEventListener('click',docProject);
@@ -128,13 +128,27 @@ var SMEQ={vocals:function(c){return {mf:3500,mid:c*4,hi:c*3};},bass:function(c){
 function smStudio(){if(!SM.st||SM.busy||DOC.busy||!ensureAudio())return Promise.resolve();SM.busy=true;smStopP();docStop();var st={};
   /* the duck is printed into the bass track: the Mix console sidechain can only key from one track, and a real split leaves part of each kick in the bass stem */
   var duck=SM.duck,db=duck?smEnsure(false).then(function(){return docCall({cmd:'sbass',amt:6},[]);}):Promise.resolve(null);
-  return db.then(function(r){SM.dkBass=r;return SMK.reduce(function(p,k){return p.then(function(){return (k==='bass'&&r?abufFrom([r.L,r.R],DOC.sr):smBuf(k,true)).then(function(b){st[k]=b;return smPeaks(b);});});},Promise.resolve());}).then(function(){return stemsToTracks(st,DOC.name);}).then(function(n){var ti={};SMK.forEach(function(k){for(var i=tracks.length-1;i>=0;i--)if(tracks[i].name===SMN[k]){ti[k]=i;break;}});
+  return db.then(function(r){SM.dkBass=r;return SMK.reduce(function(p,k){return p.then(function(){return (k==='bass'&&r?abufFrom([r.L,r.R],DOC.sr):smBuf(k,true)).then(function(b){st[k]=b;return smPeaks(b);});});},Promise.resolve());}).then(function(){return stemsToTracks(st,DOC.name);}).then(function(n){smSong();var ti={};SMK.forEach(function(k){for(var i=tracks.length-1;i>=0;i--)if(tracks[i].name===SMN[k]){ti[k]=i;break;}});
     SMK.forEach(function(k,j){var i=ti[k];if(i==null)return;var t=tracks[i];mxSet(String(i),SM.set.g[j]);var c=SM.set.c[j];t.ins=t.ins||[];
       if(Math.abs(c)>=0.01&&SMEQ[k])t.ins.push({type:'eq',on:true,p:SMEQ[k](c)});
       var rg=SM.set.rg&&SM.set.rg[k];if(rg&&rg.length)daw.clips.forEach(function(cl){if(cl.ti===i&&cl.type==='aud')cl.rg=cfxNorm(JSON.parse(JSON.stringify(rg)));});
 });
     return smSteps([function(){insRebuildAll();},function(){try{applyMix();}catch(e){}},function(){try{renderMixer();}catch(e){}markDirty();},function(){if(n)stemsShow(DOC.name);}]).then(function(){SM.busy=false;SM.ti=ti;return ti;});})
   .catch(function(e){SM.busy=false;console.warn(e);toast('Could not place the stems.');});}
+/* the Studio project takes the song's analysis: tempo and key (Song Doctor), the stem clips' source tempo/key (so nothing is stretched),
+   one marker per Song Doctor section (named, at its time) and the song's name if the project has none */
+function smSong(){var r=DOC.res;if(!r)return;var pre=(DOC.name||'Song').slice(0,28)+' · ',cs=daw.clips.filter(function(c){return c.type==='aud'&&c.name&&c.name.indexOf(pre)===0;});if(!cs.length)return;
+  var c0=cs.reduce(function(a,b){return b.s<a.s?b:a;});
+  if(r.bpm>=40&&r.bpm<=240&&Math.abs(P.bpm.v-r.bpm)>1e-6){setParam('bpm',r.bpm);P.bpm.v=clamp(r.bpm,P.bpm.min,P.bpm.max);}
+  /* beat phase: move the stem clips (less than one beat later) so the song's beats sit on the project's beat lines */
+  if(r.beat0!=null&&r.bpm){var bd=60/r.bpm,sh=((bd-(r.beat0%bd))%bd)/stepDur();if(sh>0.04&&sh<4-0.04){var sh0=Math.round(sh*1e4)/1e4;cs.forEach(function(c){c.s=c.s+sh0;});}}
+  var sd=stepDur(),g0=c0.s-(c0.off||0)/sd,k=r.key&&r.key[0],mi=r.key&&r.key[1]==='min';
+  if(k!=null){GAR.key=k;GAR.minor=mi;try{GAR.band.mode=mi?'aeolian':'ionian';}catch(e){}GAR.chords=null;var ks=$('#garKey');if(ks)ks.value=k+(mi?'m':'');}
+  cs.forEach(function(c){c.st={f:'fixed',b0:r.bpm||P.bpm.v,k0:k!=null?k:(GAR.key||0)};});
+  var S=[];try{S=cfxStemSecs();}catch(e){}
+  if(S.length>1){var own=(daw.markers||[]).filter(function(m){return !m.doc;});daw.markers=own.concat(S.map(function(x){return {s:Math.round(g0+x.a/sd),name:x.n,doc:1};})).sort(function(a,b){return a.s-b.s;});}
+  if(!project.name||/^untitled beat$/i.test(project.name))project.name=DOC.name;
+  try{updTransportUI();}catch(e){}dawNeed=true;markDirty();}
 function smSteps(fs){return fs.reduce(function(p,f){return p.then(function(){return new Promise(function(r){setTimeout(function(){f();r();},0);});});},Promise.resolve());}
 function smInit(){var f=document.createElement('input');f.type='file';f.id='smFile';f.accept='audio/*,.wav,.mp3,.m4a,.ogg,.flac,.aac';f.className='vh';f.hidden=true;document.body.appendChild(f);
   f.addEventListener('change',function(){var x=f.files&&f.files[0];f.value='';smOpen(x);});}

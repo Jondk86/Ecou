@@ -52,6 +52,22 @@ function docWorker(){
     if(!pk.length||pk[0][1]<mean*1.15)return {bpm:0,alt:0};var best=pk[0],alt=0;
     for(i=1;i<pk.length;i++){var q=pk[i][0]/best[0];if(pk[i][1]>best[1]*0.92&&(Math.abs(q/2-1)<0.03||Math.abs(q*2-1)<0.03)){alt=Math.round(pk[i][0]);break;}}
     return {bpm:Math.round(best[0]),alt:alt,conf:best[1]/mean};}
+  /* beat grid over the WHOLE song around the coarse tempo: same 3-band onset flux, comb over tempo (0.01 bpm) x phase; a wrong tempo drifts off the
+     onsets over 2-5 minutes, so this pins it to ~0.02 bpm. Snaps to a whole bpm only within 0.05, else 0.1 bpm. beats = onset peaks within 40 ms of the grid. */
+  function beatTrack(M,sr,b0){var fps=200,n=Math.floor(M.length/sr*fps);if(!b0||n<2000)return null;var aL=Math.exp(-2*Math.PI*200/sr),aH=Math.exp(-2*Math.PI*2000/sr),l1=0,h1=0,env=new Float32Array(n),pv=[0,0,0],i,j,c,m=0;
+    for(i=0;i<n;i++){var o0=Math.round(i*sr/fps),o1=Math.round((i+1)*sr/fps),e=[0,0,0];for(j=o0;j<o1;j++){var x=M[j];l1=x+(l1-x)*aL;h1=x+(h1-x)*aH;e[0]+=l1*l1;e[1]+=(h1-l1)*(h1-l1);e[2]+=(x-h1)*(x-h1);}
+      var v=0;for(c=0;c<3;c++){var le=Math.log(1e-10+e[c]/Math.max(1,o1-o0));if(i)v+=Math.max(0,le-pv[c]);pv[c]=le;}env[i]=v;m+=v;}m/=n;for(i=0;i<n;i++)env[i]=Math.max(0,env[i]-m);
+    var sm=new Float32Array(n);for(i=1;i<n-1;i++)sm[i]=0.25*env[i-1]+0.5*env[i]+0.25*env[i+1];
+    var at=function(t){var k=Math.floor(t),f=t-k;return k<0||k+1>=n?0:sm[k]*(1-f)+sm[k+1]*f;};
+    var score=function(b,ph){var P=60*fps/b,s=0;for(var t=ph;t<n-1;t+=P)s+=at(t);return s;};
+    var best=[b0,0,-1],b,ph;for(b=b0-1.5;b<=b0+1.5001;b+=0.02){var P=60*fps/b;for(ph=0;ph<P;ph+=1){var sc=score(b,ph);if(sc>best[2])best=[b,ph,sc];}}
+    for(b=best[0]-0.03;b<=best[0]+0.0301;b+=0.005)for(ph=best[1]-1;ph<=best[1]+1;ph+=0.125){var s2=score(b,ph);if(s2>best[2])best=[b,ph,s2];}
+    var bt=best[0],P2=60*fps/bt,ph0=((best[1]%P2)+P2)%P2,beats=[],thr=0;for(i=0;i<n;i++)thr+=sm[i];thr=thr/n*1.5;
+    for(var t=ph0;t<n-9;t+=P2){var k0=Math.max(1,Math.round(t-8)),k1=Math.min(n-2,Math.round(t+8)),bk=-1,bv=thr;for(j=k0;j<=k1;j++)if(sm[j]>bv&&sm[j]>=sm[j-1]&&sm[j]>=sm[j+1]){bv=sm[j];bk=j;}
+      if(bk>0){var a=sm[bk-1],cc=sm[bk+1],dd=a-2*sm[bk]+cc,off=dd<0?0.5*(a-cc)/dd:0;beats.push(Math.round((bk+off)/fps*1e4)/1e4);}}
+    /* grid phase from the onsets themselves: median residual of the detected beats against the comb grid */
+    if(beats.length>8){var Pd=P2/fps,res=beats.map(function(t){var q=(t-ph0/fps)/Pd;return (q-Math.round(q))*Pd;}).sort(function(x,y){return x-y;}),md=res[res.length>>1];ph0=((ph0+md*fps)%P2+P2)%P2;}
+    var bi=Math.round(bt);return {raw:Math.round(bt*1000)/1000,bpm:Math.abs(bt-bi)<=0.05?bi:Math.round(bt*10)/10,ph:ph0/fps,beats:beats};}
   function analyse(L,R,sr){
     var n=L.length,dur=n/sr,res={sr:sr,dur:dur},i,j,k;
     prog(0.03,'Measuring loudness');
@@ -64,7 +80,7 @@ function docWorker(){
     for(i=0;i<n;i++){var l=L[i],r=R[i];sLL+=l*l;sRR+=r*r;sLR+=l*r;var mm=(l+r)*0.5,ss=(l-r)*0.5;M[i]=mm;S[i]=ss;eM+=mm*mm;eS+=ss*ss;wl+=l*l;wr+=r*r;wlr+=l*r;if((i+1)%W===0){if(wl>1e-6*W&&wr>1e-6*W){win++;if(wlr/Math.sqrt(wl*wr)<0)neg++;}wl=wr=wlr=0;}}
     res.corr=sLR/Math.sqrt(sLL*sRR+1e-20);res.widthDb=10*Math.log10((eS+1e-20)/(eM+1e-20));res.width=Math.sqrt((eS+1e-20)/(eM+1e-20));res.negFrac=win?neg/win:0;res.monoLoss=10*Math.log10((eM+1e-20)/((sLL+sRR)/2+1e-20));
     var lpc=rbj('lp',120,0.707,0,sr),Ml=bq(M,lpc),Sl=bq(S,lpc,S),eMl=0,eSl=0;for(i=0;i<n;i++){eMl+=Ml[i]*Ml[i];eSl+=Sl[i]*Sl[i];}res.lowSide=10*Math.log10((eSl+1e-20)/(eMl+1e-20));Ml=null;S=null;Sl=null;
-    res.short=L.length/sr<30;prog(0.38,'Tempo');var T=tempo(M,sr);res.bpm=T.bpm;res.bpmAlt=T.alt;
+    res.short=L.length/sr<30;prog(0.38,'Tempo');var T=tempo(M,sr);res.bpm=T.bpm;res.bpmAlt=T.alt;if(T.bpm&&!res.short){prog(0.4,'Beat grid');var BT=beatTrack(M,sr,T.bpm);if(BT){res.bpm=BT.bpm;res.bpmRaw=BT.raw;res.beat0=BT.ph;res.beats=BT.beats;}}
     /* spectrum frames: two real frames per complex FFT (N=8192, 50% overlap) */
     var N=8192,HOP=4096,half=N/2,P=fftPlan(N),re=new Float64Array(N),im=new Float64Array(N),hw=new Float64Array(N),avg=new Float64Array(half),nf=Math.max(0,Math.floor((n-N)/HOP)+1);
     for(i=0;i<N;i++)hw[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
@@ -146,7 +162,9 @@ function docWorker(){
     for(k=1;k<N/2;k++){var fq=k*sr/N;if(fq<20)continue;var w=2*Math.PI*k/N,v=pw[k]*m2(KC[0],w)*m2(KC[1],w);tot+=v;if(fq<1600)lo16+=v;}return {db:db,lo16:tot?lo16/tot:1};}
   function tonal(L,R,sr,tref){var p=octProf(L,R,sr),ref=tref&&tref.length===9?tref:octRef(),dv=p.db.map(function(v,i){return v-ref[i];}),s=dv.slice().sort(function(a,b){return a-b;}),med=s[4];
     return {db:p.db.map(function(v){return Math.round(v*10)/10;}),dev:dv.map(function(v){return Math.round((v-med)*10)/10;}),lo16:p.lo16,own:!!(tref&&tref.length===9)};}
-  function post(r,o,pre){if(o.secs)r.secb=secCheck(r.L,r.R,SRC.L,SRC.R,SRC.sr,o.secs,pre);r.ton=tonal(r.L,r.R,SRC.sr,o.tref);return r;}
+  /* reference = the song before any effect (the original = the stems as split), placed at its offset in the Studio render; pre = the Studio mix before the master chain */
+  var REF0=null;function refAt(n){var L=new Float32Array(n),R=new Float32Array(n),off=REF0.off|0,i;for(i=Math.max(0,off);i<n;i++){var j=i-off;if(j>=REF0.L.length)break;L[i]=REF0.L[j];R[i]=REF0.R[j];}return [L,R];}
+  function post(r,o,pre){if(o.secs){if(o.useRef&&REF0){var q=refAt(SRC.L.length);r.secb=secCheck(r.L,r.R,q[0],q[1],SRC.sr,o.secs,[SRC.L,SRC.R]);r.refUsed=1;}else r.secb=secCheck(r.L,r.R,SRC.L,SRC.R,SRC.sr,o.secs,pre);}r.ton=tonal(r.L,r.R,SRC.sr,o.tref);return r;}
   /* ---- auto-master ---- */
   var LB={};
   function limit(L,R,pre,ceil,sr,oL,oR){var n=L.length,LA=Math.max(1,Math.round(0.003*sr)),rel=1-Math.exp(-1/(0.08*sr));if(!LB.n||LB.n!==n){LB={n:n,q:new Float32Array(n),m:new Float32Array(n),dq:new Int32Array(n)};}
@@ -219,11 +237,14 @@ function docWorker(){
     if(o.bypass){prog(0.6,'Measuring');r={L:mx[0],R:mx[1],lu:integ(segE(mx[0],mx[1],sr)),tp:tpeak([mx[0],mx[1]]),lra:lra(stCurve(segE(mx[0],mx[1],sr))),gr:{avg:0,max:0},glue:0,pre:0,luB:abLu(mx[0],mx[1],sr,o.ab)};prog(1,'Done');}
     else r=master(mx[0],mx[1],sr,o);
     r.luA=abLu(SRC.L,SRC.R,sr,o.ab);r.hits=o.duck?self.__hits:0;r.hitT=o.duck?self.__hitT:null;return r;}
-  var SRC=null;self.onmessage=function(e){var d=e.data;try{if(d.cmd==='stset'){if(!ST)throw new Error('no stems');ST[d.k]=d.st;self.postMessage({t:'done',r:1});}else if(d.cmd==='stload'){if(!SRC)throw new Error('no source');var q=stload(d.st);self.postMessage({t:'done',r:q},[q.other[0].buffer,q.other[1].buffer]);}else if(d.cmd==='sbass'){/* Studio: the bass stem with the same onset-driven duck printed in */if(!ST)throw new Error('no stems');var hs2=kHits(ST.drums,SRC.sr,ST.bass,[SRC.L,SRC.R]),g2=kGain(hs2,SRC.L.length,SRC.sr,d.amt||6),bL=new Float32Array(ST.bass[0]),bR=new Float32Array(ST.bass[1]);for(var z=0;z<bL.length;z++){bL[z]*=g2[z];bR[z]*=g2[z];}self.postMessage({t:'done',r:{L:bL,R:bR,hits:hs2.length}},[bL.buffer,bR.buffer]);}else if(d.cmd==='smaster'){var r2=post(smaster(d.o),d.o,self.__pre);self.__pre=null;self.postMessage({t:'done',r:r2},[r2.L.buffer,r2.R.buffer]);}else if(d.cmd==='load'){SRC={L:d.L,R:d.R,sr:d.sr};ST=null;self.postMessage({t:'done',r:1});}else if(d.cmd==='analyse'){SRC={L:d.L,R:d.R,sr:d.sr};ST=null;self.postMessage({t:'done',r:analyse(d.L,d.R,d.sr)});}else if(d.cmd==='master'){if(!SRC)throw new Error('no source');var r=post(master(new Float32Array(SRC.L),new Float32Array(SRC.R),SRC.sr,d.o),d.o);self.postMessage({t:'done',r:r},[r.L.buffer,r.R.buffer]);}}
+  var SRC=null;self.onmessage=function(e){var d=e.data;try{if(d.cmd==='ref'){REF0={L:d.L,R:d.R,off:d.off};self.postMessage({t:'done',r:1});}else if(d.cmd==='stset'){if(!ST)throw new Error('no stems');ST[d.k]=d.st;self.postMessage({t:'done',r:1});}else if(d.cmd==='stload'){if(!SRC)throw new Error('no source');var q=stload(d.st);self.postMessage({t:'done',r:q},[q.other[0].buffer,q.other[1].buffer]);}else if(d.cmd==='sbass'){/* Studio: the bass stem with the same onset-driven duck printed in */if(!ST)throw new Error('no stems');var hs2=kHits(ST.drums,SRC.sr,ST.bass,[SRC.L,SRC.R]),g2=kGain(hs2,SRC.L.length,SRC.sr,d.amt||6),bL=new Float32Array(ST.bass[0]),bR=new Float32Array(ST.bass[1]);for(var z=0;z<bL.length;z++){bL[z]*=g2[z];bR[z]*=g2[z];}self.postMessage({t:'done',r:{L:bL,R:bR,hits:hs2.length}},[bL.buffer,bR.buffer]);}else if(d.cmd==='smaster'){var r2=post(smaster(d.o),d.o,self.__pre);self.__pre=null;self.postMessage({t:'done',r:r2},[r2.L.buffer,r2.R.buffer]);}else if(d.cmd==='load'){SRC={L:d.L,R:d.R,sr:d.sr};ST=null;self.postMessage({t:'done',r:1});}else if(d.cmd==='analyse'){SRC={L:d.L,R:d.R,sr:d.sr};ST=null;self.postMessage({t:'done',r:analyse(d.L,d.R,d.sr)});}else if(d.cmd==='master'){if(!SRC)throw new Error('no source');var r=post(master(new Float32Array(SRC.L),new Float32Array(SRC.R),SRC.sr,d.o),d.o);self.postMessage({t:'done',r:r},[r.L.buffer,r.R.buffer]);}}
     catch(err){self.postMessage({t:'err',msg:String((err&&err.message)||err)});}};
 }
 var DOCTG=[[-16,'Gentle −16 LUFS'],[-14,'Streaming −14 LUFS'],[-11,'Loud −11 LUFS'],[-9,'Very loud −9 LUFS']];
-function docTgtNote(){return '<p class="note" id="docTgtN">Master lands at '+tgtNote(DOC.tgt)+'. True-peak ceiling −1.0 dBTP.</p>';}
+function docTgtTxt(){return 'Master lands at '+tgtNote(DOC.tgt)+'. True-peak ceiling −1.0 dBTP.';}
+function docTgtNote(id){return '<p class="note docTgtN" id="'+(id||'docTgtN')+'">'+docTgtTxt()+'</p>';}
+/* one setter for every target button (Song Doctor card, stem card): pressed state AND the "lands at" note follow the choice */
+function docTgtSet(v){DOC.tgt=v;$$('#smTgt button,#docTgt button').forEach(function(x){x.setAttribute('aria-pressed',String(+x.getAttribute('data-tg')===DOC.tgt));});$$('.docTgtN').forEach(function(e){e.textContent=docTgtTxt();});}
 var DOC={view:false,w:null,res:null,L:null,R:null,sr:0,name:'',mast:null,ab:null,tgt:-14,width:false,match:true,side:'B',busy:false,rej:null};
 function docCall(msg,tr,onP){return new Promise(function(res,rej){if(!DOC.w){var u=URL.createObjectURL(new Blob(['('+docWorker.toString()+')();'],{type:'application/javascript'}));DOC.w=new Worker(u);}
   var w=DOC.w;DOC.rej=rej;w.onmessage=function(e){var d=e.data;if(d.t==='prog'){if(onP)onP(d.f,d.msg);}else{DOC.rej=null;if(d.t==='err')rej(new Error(d.msg));else res(d.r);}};
@@ -233,7 +254,7 @@ function docBusy(on,msg){DOC.busy=on;$('#docProg').hidden=!on;$('#docSrc').class
 function docP(f,m){$('#docProgB').style.width=Math.round(f*100)+'%';if(m)$('#docProgT').textContent=m+'… '+Math.round(f*100)+'%';}
 function docT(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
 function docCopy(L,R){return new Promise(function(ok){var n=L.length,a=new Float32Array(n),b=new Float32Array(n),i=0;(function step(){var e=Math.min(n,i+524288);a.set(L.subarray(i,e),i);b.set(R.subarray(i,e),i);i=e;if(i<n)setTimeout(step,0);else ok([a,b]);})();});}
-function docStart(L,R,sr,name){docStop();if(DOC.w){DOC.w.terminate();DOC.w=null;}DOC.L=L;DOC.R=R;DOC.sr=sr;DOC.name=name;DOC.mast=null;DOC.fix=null;DOC.res=null;DOC.bA=DOC.bB=null;var t0=performance.now();docBusy(true,'Preparing…');
+function docStart(L,R,sr,name){docStop();if(DOC.w){DOC.w.terminate();DOC.w=null;}DOC.L=L;DOC.R=R;DOC.sr=sr;DOC.name=name;DOC.mast=null;DOC.ref=null;DOC.keep={};DOC.fix=null;DOC.res=null;DOC.bA=DOC.bB=null;var t0=performance.now();docBusy(true,'Preparing…');
   var tok=DOC.tok;/* a Cancel during the copy must stop here too */
   return docCopy(L,R).then(function(c){if(tok!==DOC.tok)throw new Error('cancel');return docCall({cmd:'analyse',L:c[0],R:c[1],sr:sr},[c[0].buffer,c[1].buffer],docP);}).then(function(r){r.ms=Math.round(performance.now()-t0);r.name=name;DOC.res=r;docBusy(false);docRender();})
     .catch(function(e){docBusy(false);if(e.message!=='cancel'){console.error(e);toast('Song Doctor could not analyse this audio.');}else toast('Analysis cancelled.');});}
@@ -252,12 +273,22 @@ function docImport(file){if(!file||DOC.busy)return Promise.resolve();DOC.proj=fa
     if(buf.duration>900){docBusy(false);toast('Songs up to 15 minutes, please.');return;}
     var L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;DOC.decMs=Math.round(performance.now()-DOC.t0);docBusy(false);return docStart(L,R,buf.sampleRate,file.name.replace(/\.[a-z0-9]+$/i,''));})
   .catch(function(e){console.error(e);docBusy(false);toast('This file could not be decoded here (try WAV, MP3, M4A or OGG).');});}
+/* the pre-effect reference for "Master the Studio mix": the imported song (= its 4 stems as split, summed) if the Studio still holds those stem clips; off = where they start in the render (s) */
+function docRefFind(){var o=SM.orig;if(!o||!o.L)return null;var pre=(o.name||'Song').slice(0,28)+' · ',cs=daw.clips.filter(function(c){return c.type==='aud'&&c.name&&c.name.indexOf(pre)===0;});if(!cs.length)return null;
+  var c=cs.reduce(function(a,b){return b.s<a.s?b:a;});return {L:o.L,R:o.R,sr:o.sr,name:o.name,off:c.s*stepDur()-(c.off||0)};}
+/* the reference at the render's rate, sent once per worker */
+function docRefSend(){var f=DOC.ref;if(!f||!DOC.w)return Promise.resolve(false);if(DOC.w._ref===f)return Promise.resolve(true);
+  var p=f.sr===DOC.sr?docCopy(f.L,f.R):abufFrom([f.L,f.R],f.sr).then(function(b){var oc=new OfflineAudioContext(2,Math.max(1,Math.round(b.length*DOC.sr/f.sr)),DOC.sr),s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();return oc.startRendering();}).then(function(r){return [r.getChannelData(0),r.getChannelData(1)];});
+  return p.then(function(c){return docCall({cmd:'ref',L:c[0],R:c[1],off:Math.round(f.off*DOC.sr)},[c[0].buffer,c[1].buffer]);}).then(function(){DOC.w._ref=f;return true;});}
+/* parts of the Studio mix that carry an effect only there: wet lanes (insert Mix) that rise from 0 and fall back to 0; seconds in the render */
+function docFxParts(){var out=[],sd=stepDur();if(!DOC.proj)return out;tracks.forEach(function(t,ti){var A=t.auto||{};Object.keys(A).forEach(function(k){var D=aDef(t,k),a=A[k];if(!D||!D.wet||!a||a.length<2)return;var st=null,mx=0;
+    a.forEach(function(p,i){if(p.v>0.001){if(st==null)st=i>0?a[i-1].s:p.s;mx=Math.max(mx,p.v);}else if(st!=null){out.push({a:st*sd,b:p.s*sd,n:String(D.label||'Effect').split(' › ')[0]+' on '+t.name,lev:mx});st=null;mx=0;}});});});return out;}
 function docProject(){if(DOC.busy||!ensureAudio())return;if(seq.bounce||stemsRunning){toast('An export is already running.');return;}
   transportStop();seq.bounce=true;docBusy(true,calPending()?'Measuring compressors…':'Rendering your project…');var src=daw.clips.length?'arrange':'song';
   waitCal().then(function(){return renderOffline({mode:'mix',spatial:false,src:src,onProgress:function(f){docP(f*0.98,'Rendering your project');}});}).then(function(r){
     seq.bounce=false;var len=tailLength(r.buf,r.end),chs=cutBuffer(r.buf,len,false,r.js?Math.round(TRACKLAT*r.buf.sampleRate):masterLatency(r.buf.sampleRate));docBusy(false);
     if(peakDb(chs)<-60){toast('Your project is silent: play, record or add notes first.');return;}if(chs[0].length<r.buf.sampleRate*4){toast('Your project is shorter than 4 s: add patterns to the song or clips to the timeline first.');return;}
-    DOC.proj=true;return docStart(chs[0],chs[1],r.buf.sampleRate,project.name||'project');})
+    var rf=docRefFind();DOC.proj=true;return docStart(chs[0],chs[1],r.buf.sampleRate,project.name||'project').then(function(){DOC.ref=rf;if(rf)DOC.refName=rf.name;});})
   .catch(function(e){console.error(e);toast('Rendering failed in this browser.');}).then(function(){seq.bounce=false;if(DOC.busy&&!DOC.rej)docBusy(false);});}
 var BANDNM={sub:['Deep sub','20–60 Hz'],bass:['Bass','60–250 Hz'],lowmid:['Low mids','250–500 Hz'],mid:['Mids','500 Hz–2 kHz'],presence:['Presence','2–6 kHz'],air:['Air / highs','6–20 kHz']};
 var BANDTIP={sub:['Too much deep rumble: high-pass everything except kick and bass at 30–40 Hz.','Little deep sub: for modern pop/hip-hop, boost the bass or kick a little around 50 Hz (check on headphones).'],
@@ -330,7 +361,7 @@ function docRender(){var r=DOC.res,o=$('#docOut');if(!r){o.innerHTML='';return;}
     '<label class="chk"><span>Wider stereo (+20% sides above 300 Hz)</span><input type="checkbox" id="docWide"'+(DOC.width?' checked':'')+'></label>'+
     '<button class="btn primary" id="docMas">Master it</button><div id="docAB"></div></div>';
   o.innerHTML=h;docDrawArc();docDrawBal();
-  $$('#docTgt button').forEach(function(b){b.addEventListener('click',function(){DOC.tgt=+b.getAttribute('data-tg');$$('#docTgt button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});});});
+  $$('#docTgt button').forEach(function(b){b.addEventListener('click',function(){docTgtSet(+b.getAttribute('data-tg'));});});
   $('#docWide').addEventListener('change',function(e){DOC.width=e.target.checked;});$('#docMas').addEventListener('click',docMaster);if(DOC.mast)docABui();smRender();}
 /* ---------- Spec 3: section balance after mastering ---------- */
 /* sections to check: Song Doctor's sections, split at the parts that carry a stem effect (Edit vocal…), plus Studio markers and Song sections when the
@@ -338,7 +369,7 @@ function docRender(){var r=DOC.res,o=$('#docOut');if(!r){o.innerHTML='';return;}
 function docSecList(){var r=DOC.res;if(!r||r.short||!DOC.L)return null;var S=[];try{S=cfxStemSecs();}catch(e){}var dur=DOC.L.length/DOC.sr,E=[],i;
   if(!S.length)S=[{a:0,b:dur,n:'Song'}];var t0=S[0].a,t1=S[S.length-1].b;S.forEach(function(s){E.push({t:s.a,k:0});});
   var rg=(SM.set&&SM.set.rg&&SM.sig&&SM.sig===smSig())?SM.set.rg:{};Object.keys(rg).forEach(function(k){(rg[k]||[]).forEach(function(x){E.push({t:x.a,k:2});E.push({t:x.b,k:2});});});
-  if(DOC.proj){try{var sd=stepDur();(daw.markers||[]).forEach(function(m){E.push({t:m.s*sd,k:1});});(SEC.reg||[]).forEach(function(g){E.push({t:g.s*sd,k:1});});}catch(e){}}
+  if(DOC.proj){try{var sd=stepDur();(daw.markers||[]).forEach(function(m){E.push({t:m.s*sd,k:1});});(SEC.reg||[]).forEach(function(g){E.push({t:g.s*sd,k:1});});docFxParts().forEach(function(x){E.push({t:x.a,k:2});E.push({t:x.b,k:2});});}catch(e){}}
   E=E.filter(function(e){return e.t>t0+0.01&&e.t<t1-0.01;}).sort(function(a,b){return a.t-b.t;});var ed=[{t:t0,k:9}];
   E.forEach(function(e){var p=ed[ed.length-1];if(e.t-p.t<3){if(e.k>p.k&&p.k!==9)ed[ed.length-1]=e;}else ed.push(e);});
   if(t1-ed[ed.length-1].t<3&&ed.length>1){if(ed[ed.length-1].k>0&&ed.length>2)ed.splice(ed.length-2,1);else ed.pop();}ed.push({t:t1,k:9});
@@ -361,10 +392,15 @@ function docTonFlags(t){var d=t.dev,F=[],i=0;while(i<d.length){var sg=d[i]>TONL[
 var TONMAP=[[0,1],[2],[3],[4,5],[6],[7,8]];
 function docTonEq(t,g0){var cl=false,f=MQB.map(function(b){return b.f;}),g=TONMAP.map(function(ix,b){var v=0;ix.forEach(function(i){v+=t.dev[i];});v=-v/ix.length;if(Math.abs(v)>6)cl=true;return Math.round((((g0&&g0[b])||0)+clamp(v,-6,6))*2)/2;});return {g:g,f:f,clamp:cl};}
 function docBalHtml(m){var h='',b=m.secb,t=m.ton;
-  if(isFinite(m.lra)&&m.lra<3)h+='<p class="note dwarn" id="docSecMask">Section check masked: the limiter flattened the whole song (loudness range '+dec(m.lra,1)+' LU), so every section measures nearly the same level and a section that drifted cannot show. Pick a lower target and master again to check the sections.</p>';
-  if(b){var fl=[];b.forEach(function(s,i){if(Math.abs(s.d)>1)fl.push(i);});
-    h+='<div id="docSecB" style="margin-top:8px"><span class="kicker">Section balance</span>'+(fl.length?fl.map(function(i){var s=b[i],up=s.d>0;return '<p class="note dwarn" data-secflag="'+i+'"><b>'+docEsc(s.n)+' ('+docT(s.t0)+'–'+docT(s.t1)+')</b> is '+dec(Math.abs(s.d),1)+' dB '+(up?'louder':'quieter')+' than the rest of the song, compared with your mix before mastering. '+docSecWhy(s)+'</p><button class="btn" data-secfix="'+i+'">Fix: '+(up?'−':'+')+dec(Math.abs(s.d),1)+' dB on this part before the limiter, then master again</button>';}).join('')
-      :'<p class="note dok" id="docSecOk">Every section is within 1 dB of where it sat before mastering.</p>')+(DOC.secMsg?'<p class="note dok" id="docSecMsg">'+docEsc(DOC.secMsg)+'</p>':'')+
+  var rw=m.refUsed?'compared with the original song before effects (the stems as split)':'compared with your mix before mastering';
+  if(isFinite(m.lra)&&m.lra<3)h+='<p class="note dwarn" id="docSecMask">Section check masked in absolute levels (advice only): the limiter flattened the whole song (loudness range '+dec(m.lra,1)+' LU), so every section of the master measures nearly the same. The check below still works: it compares how much the processing moved each section against the others, '+rw+'.</p>';
+  if(b){var fl=[],fx=[],fxp=docFxParts(),kp=DOC.keep||(DOC.keep={});b.forEach(function(s,i){s.fx=null;fxp.forEach(function(x){var ov=Math.min(s.t1,x.b)-Math.max(s.t0,x.a);if(ov>=0.5*(s.t1-s.t0))s.fx=x;});if(s.fx)fx.push(i);else if(Math.abs(s.d)>1)fl.push(i);});
+    /* a part that carries an effect only there: always report how far it moved, it may be intended */
+    var fxh=fx.map(function(i){var s=b[i],k=dec(s.t0,2)+'|'+dec(s.t1,2),mv=Math.abs(s.d)<0.05?'did not move':'moved '+dec(Math.abs(s.d),1)+' dB '+(s.d>0?'louder':'quieter');
+      return '<p class="note '+(Math.abs(s.d)>1&&!kp[k]?'dwarn':'dok')+'" data-secfx="'+i+'"><b>'+docEsc(s.n)+' ('+docT(s.t0)+'–'+docT(s.t1)+') with '+docEsc(s.fx.n)+' at '+Math.round(s.fx.lev*100)+' %</b> '+mv+' against the rest of the song, '+rw+' (the master chain alone: '+(s.dp>=0?'+':'')+dec(s.dp,1)+' dB). That may be what you want.'+(kp[k]?' Kept as you set it.':'')+'</p>'+
+        (kp[k]?'':'<div class="btns"><button class="btn" data-seckeep="'+i+'">Keep</button>'+(Math.abs(s.d)>=0.3?'<button class="btn" data-secfix="'+i+'">Even out: '+(s.d>0?'−':'+')+dec(Math.abs(s.d),1)+' dB on this part before the limiter</button>':'')+'</div>');}).join('');
+    h+='<div id="docSecB" style="margin-top:8px"><span class="kicker">Section balance</span>'+fxh+(fl.length?fl.map(function(i){var s=b[i],up=s.d>0;return '<p class="note dwarn" data-secflag="'+i+'"><b>'+docEsc(s.n)+' ('+docT(s.t0)+'–'+docT(s.t1)+')</b> is '+dec(Math.abs(s.d),1)+' dB '+(up?'louder':'quieter')+' than the rest of the song, '+rw+'. '+docSecWhy(s)+'</p><button class="btn" data-secfix="'+i+'">Fix: '+(up?'−':'+')+dec(Math.abs(s.d),1)+' dB on this part before the limiter, then master again</button>';}).join('')
+      :(fx.length?'':'<p class="note dok" id="docSecOk">Every section is within 1 dB of where it sat '+(m.refUsed?'in the original song':'before mastering')+'.</p>'))+(DOC.secMsg?'<p class="note dok" id="docSecMsg">'+docEsc(DOC.secMsg)+'</p>':'')+
       '<details class="dpro"><summary>Pro numbers</summary>Short-term loudness (EBU R128, 3 s) per section on the master, against the median of the other sections; drift = that difference minus the same difference before mastering.<br>'+b.map(function(s){return docEsc(s.n)+' '+docT(s.t0)+'–'+docT(s.t1)+': '+dec(s.lu,1)+' LUFS, '+(s.abs>=0?'+':'')+dec(s.abs,1)+' vs others (before: '+(s.rel>=0?'+':'')+dec(s.rel,1)+'), drift '+(s.d>=0?'+':'')+dec(s.d,1)+' dB, of which the master chain '+(s.dp>=0?'+':'')+dec(s.dp,1)+' dB';}).join('<br>')+((m.o.sgain||[]).length?'<br>Section gain before the limiter: '+m.o.sgain.map(function(x){return docT(x[0])+'–'+docT(x[1])+' '+(x[2]>0?'+':'')+dec(x[2],1)+' dB';}).join(', '):'')+'</details></div>';}
   if(t){var tf=docTonFlags(t),fx=docTonEq(t,m.o.g);t.flags=tf;
     h+='<div id="docTon" style="margin-top:8px"><span class="kicker">Tonal balance vs '+(t.own?'your Match EQ reference track':'a modern pop/rock reference')+'</span>'+(tf.length?'<ul class="dadv">'+tf.map(function(f){return '<li data-tonflag="'+f.a+'">'+docEsc(f.t)+(f.lo?'':' ('+(f.dev>0?'+':'')+dec(f.dev,1)+' dB)')+'.</li>';}).join('')+'</ul>'+
@@ -372,7 +408,7 @@ function docBalHtml(m){var h='',b=m.secb,t=m.ton;
       :'<p class="note dok" id="docTonOk">No octave band is more than about '+TON_LIM+' dB away from the reference.</p>')+(DOC.tonMsg?'<p class="note dok" id="docTonMsg">'+docEsc(DOC.tonMsg)+'</p>':'')+
       '<details class="dpro"><summary>Pro numbers</summary>Octave bands vs reference (median-aligned): '+t.dev.map(function(v,i){return OCTLO[i]+'–'+OCTHI[i]+' '+(v>0?'+':'')+dec(v,1);}).join(' · ')+' · energy below 1.6 kHz '+dec(t.lo16*100,1)+'%</details></div>';}
   return h;}
-function docBalWire(el){$$('[data-secfix]',el).forEach(function(b){b.addEventListener('click',function(){docSecFix(+b.getAttribute('data-secfix'));});});var tb=$('#docTonFix');if(tb)tb.addEventListener('click',docTonFix);}
+function docBalWire(el){$$('[data-seckeep]',el).forEach(function(b){b.addEventListener('click',function(){var s=DOC.mast&&DOC.mast.secb[+b.getAttribute('data-seckeep')];if(!s)return;(DOC.keep=DOC.keep||{})[dec(s.t0,2)+'|'+dec(s.t1,2)]=1;docABui();});});$$('[data-secfix]',el).forEach(function(b){b.addEventListener('click',function(){docSecFix(+b.getAttribute('data-secfix'));});});var tb=$('#docTonFix');if(tb)tb.addEventListener('click',docTonFix);}
 function docRemaster(){var p=DOC.mast&&DOC.mast.o.stems?smMaster():docMaster();return Promise.resolve(p);}
 /* one tap: gain on that section before the master chain, master again, measure; up to 3 rounds until it is within 1 dB */
 function docSecFix(i){var m=DOC.mast;if(!m||!m.secb||!m.secb[i]||DOC.busy)return Promise.resolve(null);var s0=m.secb[i],F=DOC.fix=DOC.fix||{},sg=F.sgain=(F.sgain||[]).map(function(x){return x.slice();}),n=0,tot=0;
@@ -388,7 +424,7 @@ function docEsc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&
 function docOpts(){var r=DOC.res,g=r.bands.map(function(b){return Math.round(clamp(-b.dev*0.6,-3,b.id==='sub'||b.id==='lowmid'?1.5:3)*10)/10;});
   var o={target:DOC.tgt,width:DOC.width,monoBass:r.lowSide>-12,g:g},ldS=r.secs.slice().sort(function(x,y){return y.lu-x.lu;})[0];if(ldS)o.ab=[ldS.t0,ldS.t1];o.secs=docSecList();DOC.secMsg=DOC.tonMsg='';var F=DOC.fix||{};if(F.sgain&&F.sgain.length)o.sgain=F.sgain.map(function(x){return x.slice();});if(F.gx){o.g=F.gx.slice();o.gf=F.gf.slice();}if(typeof REF!=='undefined'&&REF&&REF.oct)o.tref=REF.oct.slice();return o;}
 function docMaster(){var r=DOC.res;if(!r||DOC.busy)return Promise.resolve();docStop();var btn=$('#docMas'),t0=performance.now(),o=docOpts();docBusy(true,'Mastering…');btn.disabled=true;
-  return (DOC.w?Promise.resolve():docCopy(DOC.L,DOC.R).then(function(c){return docCall({cmd:'load',L:c[0],R:c[1],sr:DOC.sr},[c[0].buffer,c[1].buffer]);})).then(function(){return docCall({cmd:'master',o:o},[],function(f,m){docP(f,m);btn.textContent=m+'… '+Math.round(f*100)+'%';});}).then(function(m){m.o=o;m.ms=Math.round(performance.now()-t0);DOC.mast=m;DOC.bB=null;docABui();})
+  return (DOC.w?Promise.resolve():docCopy(DOC.L,DOC.R).then(function(c){return docCall({cmd:'load',L:c[0],R:c[1],sr:DOC.sr},[c[0].buffer,c[1].buffer]);})).then(function(){return DOC.proj&&DOC.ref?docRefSend().then(function(ok){o.useRef=!!ok;}):null;}).then(function(){return docCall({cmd:'master',o:o},[],function(f,m){docP(f,m);btn.textContent=m+'… '+Math.round(f*100)+'%';});}).then(function(m){m.o=o;m.ms=Math.round(performance.now()-t0);DOC.mast=m;DOC.bB=null;docABui();})
   .catch(function(e){if(e.message!=='cancel'){console.error(e);toast('Mastering failed.');}}).then(function(){docBusy(false);btn.disabled=false;btn.textContent=SM.sig&&SM.sig===smSig()?'Quick master again (no split)':'Master again';});}
 function docABui(){var m=DOC.mast,el=$(m&&m.o.stems?'#smAB':'#docAB'),other=$(m&&m.o.stems?'#docAB':'#smAB');if(!m||!el)return;if(other)other.innerHTML='';var g=m.o.g,nm=['sub','bass','low mids','mids','presence','air'],eq=g.map(function(v,i){return Math.abs(v)>=0.3?nm[i]+' '+(v>0?'+':'')+dec(v,1):'';}).filter(Boolean).join(', ')||'none needed';
   el.innerHTML='<p class="note dok">'+(m.o.bypass?'Stems summed, master chain bypassed: ':'Mastered: ')+'<b>'+dec(m.lu,1)+' LUFS</b> · true peak <b>'+dec(m.tp,1)+' dBTP</b> · LRA '+dec(m.lra,1)+' LU</p>'+(lraWarn(m.lra)?'<p class="note dwarn" id="docLraW">'+lraWarn(m.lra)+'</p>':'')+(m.tp>TP_MAX?'<p class="note dwarn">True peak is above 0.0 dBTP: export will ask to lower the ceiling to −1.0 dBTP.</p>':'')+docBalHtml(m)+
@@ -401,7 +437,9 @@ function docABui(){var m=DOC.mast,el=$(m&&m.o.stems?'#smAB':'#docAB'),other=$(m&
   $('#docMatch').addEventListener('change',function(e){DOC.match=e.target.checked;docGain();});
   $('#docExp').addEventListener('click',docExport);docBalWire(el);}
 function docExport(){var m=DOC.mast;if(!m)return Promise.resolve(false);return tpGate(m.tp).then(function(ok){if(!ok){toast('Export cancelled: true peak above 0.0 dBTP.');return false;}var c=[m.L,m.R];if(m.tp>TP_MAX){c=[new Float32Array(m.L),new Float32Array(m.R)];tpTrim(c,m.tp,TP_DEF);}
-    DOC.lastExp={tp:truePeak(c),lu:loudness(c,DOC.sr)};saveWav(encodeWav(c,DOC.sr),'ecou-'+safeName(DOC.name)+'-master'+Math.abs(m.o.target));return true;});}
+    DOC.lastExp={tp:truePeak(c),lu:loudness(c,DOC.sr)};saveWav(encodeWav(c,DOC.sr),docFileName(m.o.target));return true;});}
+/* "New Beginnings - master -14": the imported song's name (or the project's), the target in LUFS */
+function docFileName(tg){var n=String((DOC.proj&&DOC.refName)||DOC.name||project.name||'Song').replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').replace(/\s+/g,' ').trim()||'Song';if(/^untitled beat$/i.test(n)&&DOC.refName)n=DOC.refName;return n+' - master '+String(tg).replace('−','-');}
 function docGain(){var a=DOC.ab;if(!a)return;var M_=DOC.mast,lo=M_.luA!=null?M_.luA:DOC.res.lufs,lm=M_.luB!=null?M_.luB:M_.lu,gA=1,gB=1;if(DOC.match){gA=Math.min(1,dbg(lm-lo));gB=Math.min(1,dbg(lo-lm));}var t=ctx.currentTime;
   a.gA.gain.setTargetAtTime(DOC.side==='A'?gA:0,t,0.015);a.gB.gain.setTargetAtTime(DOC.side==='B'?gB:0,t,0.015);}
 function docPlay(){if(DOC.ab){docStop();return;}if(!DOC.mast||!ensureAudio()||DOC.abPrep)return;transportStop();var M_=DOC.mast;

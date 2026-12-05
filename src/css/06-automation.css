@@ -29,3 +29,7 @@
 #alBack{display:block;margin:6px 0 8px}
 .lb .alA{min-width:40px}
 #alCv{margin-left:0}
+
+/* Studio: the lane button shows in Basic mode too for a track with inserts (or lanes), so "Effect only on a part" is reachable without header Pro */
+body:not(.is-pro) .lb .mx-adv.alA.al-show{display:inline-flex!important;align-items:center;justify-content:center}
+body:not(.is-pro) #alPanel:not([hidden]){display:block!important}
