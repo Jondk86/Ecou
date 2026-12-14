@@ -48,8 +48,20 @@ function saveWav(bytes,base){
 
 /* ---------- MIDI ---------- */
 var bend=0;
+/* Stage and Launcher register their MIDI handlers here: their code lives in a block scope that onMidi cannot see */
+var MIDI_TAPS=[];
+var MIDIMON={n:0,notes:0,t:0,last:''};
+function midiMonShow(d){var st=d[0]&0xf0,ch=(d[0]&15)+1,txt;MIDIMON.n++;
+  if(d[0]>=0xF8)return; /* clock / active sensing: counted only */
+  if(st===0x90&&d[2]>0){MIDIMON.notes++;txt='Note '+d[1]+' vel '+d[2]+' ch '+ch;}
+  else if(st===0x80||(st===0x90))txt='Note off '+d[1]+' ch '+ch;
+  else if(st===0xB0)txt='CC '+d[1]+'='+d[2]+' ch '+ch;
+  else if(st===0xC0)txt='Program '+d[1]+' ch '+ch;
+  else if(st===0xE0)txt='Pitch bend ch '+ch;
+  else txt='Msg '+Array.prototype.map.call(d,function(x){return x.toString(16);}).join(' ');
+  MIDIMON.last=txt;var now=Date.now();if(now-MIDIMON.t>60){MIDIMON.t=now;var el=$('#midiMon');if(el)el.textContent='Last: '+txt+' · notes received: '+MIDIMON.notes;}}
 function onMidi(e){
-  var d=e.data;if(typeof lcMidi==='function'&&lcMidi(d))return;if(stMidi(d))return;var st=d[0]&0xf0,a=d[1],b=d[2];
+  var d=e.data;try{midiMonShow(d);}catch(_){}for(var hi=0;hi<MIDI_TAPS.length;hi++){try{if(MIDI_TAPS[hi](d))return;}catch(_){}}var st=d[0]&0xf0,a=d[1],b=d[2];
   if((d[0]&15)===9){if(st===0x90&&b>0)trigPad(((a-36)%16+16)%16,0.2+0.8*b/127);return;}
   if(st===0x90&&b>0)noteOn('m'+a,a,0.15+0.85*b/127);
   else if(st===0x80||(st===0x90&&b===0))noteOff('m'+a);
@@ -62,7 +74,7 @@ function midiConnect(){
   if(!navigator.requestMIDIAccess){toast('Web MIDI isn’t supported in this browser. Use Chrome.');return;}
   navigator.requestMIDIAccess().then(function(acc){
     var hook=function(){var n=0,names=[];acc.inputs.forEach(function(inp){inp.onmidimessage=onMidi;n++;names.push(inp.name);});
-      $('#midiState').textContent=n?names.join(', '):'no devices';return n;};
+      $('#midiState').textContent=n?names.join(', '):'no devices';if(!$('#midiMon')){var m=document.createElement('div');m.id='midiMon';m.className='hint';m.style.marginTop='8px';m.textContent='Last: — (play a key on your controller)';var c=$('#midiOn');if(c&&c.parentNode)c.parentNode.insertBefore(m,c.nextSibling);}return n;};
     var n=hook();acc.onstatechange=hook;
     toast(n?'MIDI connected: '+n+' input'+(n>1?'s':'')+'.':'No MIDI devices found. Connect a controller and try again.');
   }).catch(function(){$('#midiState').textContent='blocked';toast('MIDI access is blocked in this view.');});

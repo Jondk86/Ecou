@@ -103,6 +103,7 @@ function lcMidiId(d){var st=d[0]&0xf0,ch=d[0]&15;if(st===0x90||st===0x80)return 
 function lcMidiTxt(id){var t=id.charAt(0),p=id.slice(1).split(':');return (t==='n'?'Note '+p[1]:t==='c'?'CC '+p[1]:'Program '+p[1])+' (ch '+(+p[0]+1)+')';}
 function lcMidiAccess(){if(LC.midiOk||!navigator.requestMIDIAccess)return;LC.midiOk=true;navigator.requestMIDIAccess().then(function(acc){var hook=function(){acc.inputs.forEach(function(inp){if(!inp.onmidimessage)inp.onmidimessage=onMidi;});};hook();acc.addEventListener('statechange',hook);},function(){LC.midiOk=false;});}
 function lcLearnSet(a){LC.learnArm=false;LC.learn=a;lcMidiAccess();toast('Now press a key or pad on your MIDI device…',2400);lcDirtyUI();}
+MIDI_TAPS.push(function(d){return lcMidi(d);});
 function lcMidi(d){if(!d||d.length<2)return false;var st=d[0]&0xf0,id=lcMidiId(d);if(!id)return false;var on=(st===0x90&&d[2]>0)||st===0xC0||(st===0xB0&&d[2]>=64);
   if(LC.learn){if(!on)return true;Object.keys(LC.midi).forEach(function(k){if(JSON.stringify(LC.midi[k])===JSON.stringify(LC.learn))delete LC.midi[k];});LC.midi[id]=LC.learn;LC.learn=null;lcPrefSave();toast('Learned '+lcMidiTxt(id)+'.',1800);lcDirtyUI();return true;}
   var a=LC.midi[id];if(!a)return false;if(!on)return true;
