@@ -2320,8 +2320,10 @@ function saveWav(bytes,base){
 
 /* ---------- MIDI ---------- */
 var bend=0;
+/* Stage registers its MIDI handler here: its code lives in a block scope that onMidi cannot see */
+var MIDI_TAPS=[];
 function onMidi(e){
-  var d=e.data;if(stMidi(d))return;var st=d[0]&0xf0,a=d[1],b=d[2];
+  var d=e.data;for(var hi=0;hi<MIDI_TAPS.length;hi++){try{if(MIDI_TAPS[hi](d))return;}catch(_){}}var st=d[0]&0xf0,a=d[1],b=d[2];
   if((d[0]&15)===9){if(st===0x90&&b>0)trigPad(((a-36)%16+16)%16,0.2+0.8*b/127);return;}
   if(st===0x90&&b>0)noteOn('m'+a,a,0.15+0.85*b/127);
   else if(st===0x80||(st===0x90&&b===0))noteOff('m'+a);
@@ -10748,6 +10750,7 @@ window.addEventListener('keydown',function(e){if(!ST.open)return;if(e.metaKey||e
 window.addEventListener('keyup',function(e){if(!ST.open)return;var a=STP.keys[e.key];if(!a)return;e.preventDefault();e.stopImmediatePropagation();stRelease(a,'key');},true);
 /* ---------- MIDI learn: notes, CCs and program changes → Stage actions; a CC can drive band energy or master volume ---------- */
 function stMidiId(d){var st=d[0]&0xf0,ch=d[0]&15;if(st===0x90||st===0x80)return 'n'+ch+':'+d[1];if(st===0xB0)return 'c'+ch+':'+d[1];if(st===0xC0)return 'p'+ch+':'+d[1];return null;}
+MIDI_TAPS.push(function(d){return stMidi(d);});
 function stMidi(d){if(!d||d.length<2)return false;var st=d[0]&0xf0,id=stMidiId(d);if(!id)return false;var on=st===0x90&&d[2]>0||st===0xC0||(st===0xB0&&d[2]>=64);
   if(ST.learn&&ST.learn.m){if(st===0x80||(st===0x90&&!d[2]))return true;var act=ST.learn.m;Object.keys(STP.midi).forEach(function(k){if(STP.midi[k]===act)delete STP.midi[k];});STP.midi[id]=act;stSave();ST.learn=null;stLearnUI(true);stSay('Learned '+stMidiTxt(id)+' → '+stActName(act),2000);return true;}
   var a=STP.midi[id];if(!a)return false;if(!ST.open&&a!=='ccVol')return false;
@@ -11969,6 +11972,6 @@ $('#midiOn').addEventListener('click',midiConnect);
 $$('[data-exp]').forEach(function(b){b.addEventListener('click',function(){ensureAudio();var k=b.getAttribute('data-exp'),s=slots[k];if(!s.buf)return;saveWav(encodeWav([s.buf.getChannelData(0)],s.buf.sampleRate),'ecou-'+s.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-'+nname(ftom(s.root)));});});
 })();
 </script>
-<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="e27c720e28",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
+<div id="updBar" hidden><span>A new version of Ecou is ready.</span><button id="updGo">Update</button></div><style>#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:950;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:#1E1E28;border:1px solid #2B2B37;color:#E9E9F0;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}#updBar[hidden]{display:none}#updBar span{flex:1}#updBar button{border:0;border-radius:999px;background:#D4FF3A;color:#0B0B10;font:700 14px system-ui,sans-serif;padding:9px 16px}</style><script>(function(){var V="269ea15b88",busy=false,last=0;function chk(){if(busy||Date.now()-last<60000)return;busy=true;last=Date.now();fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){t=(t||"").trim();if(t&&t!==V)document.getElementById("updBar").hidden=false;}).catch(function(){}).then(function(){busy=false;});}document.addEventListener("visibilitychange",function(){if(!document.hidden)chk();});setTimeout(chk,8000);document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo"){try{if(typeof saveProject==="function")saveProject(true);}catch(x){}location.reload();}});})();</script>
 </body>
 </html>

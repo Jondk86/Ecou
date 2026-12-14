@@ -142,6 +142,7 @@ window.addEventListener('keydown',function(e){if(!ST.open)return;if(e.metaKey||e
 window.addEventListener('keyup',function(e){if(!ST.open)return;var a=STP.keys[e.key];if(!a)return;e.preventDefault();e.stopImmediatePropagation();stRelease(a,'key');},true);
 /* ---------- MIDI learn: notes, CCs and program changes → Stage actions; a CC can drive band energy or master volume ---------- */
 function stMidiId(d){var st=d[0]&0xf0,ch=d[0]&15;if(st===0x90||st===0x80)return 'n'+ch+':'+d[1];if(st===0xB0)return 'c'+ch+':'+d[1];if(st===0xC0)return 'p'+ch+':'+d[1];return null;}
+MIDI_TAPS.push(function(d){return stMidi(d);});
 function stMidi(d){if(!d||d.length<2)return false;var st=d[0]&0xf0,id=stMidiId(d);if(!id)return false;var on=st===0x90&&d[2]>0||st===0xC0||(st===0xB0&&d[2]>=64);
   if(ST.learn&&ST.learn.m){if(st===0x80||(st===0x90&&!d[2]))return true;var act=ST.learn.m;Object.keys(STP.midi).forEach(function(k){if(STP.midi[k]===act)delete STP.midi[k];});STP.midi[id]=act;stSave();ST.learn=null;stLearnUI(true);stSay('Learned '+stMidiTxt(id)+' → '+stActName(act),2000);return true;}
   var a=STP.midi[id];if(!a)return false;if(!ST.open&&a!=='ccVol')return false;
