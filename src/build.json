@@ -65,6 +65,7 @@
     "js/36a-audio-stretch.js",
     "js/36b-clip-fx.js",
     "js/36c-launcher.js",
+    "js/36d-comping.js",
     "js/37-band-ui.js",
     "js/37a-band-room.js",
     "js/38-share-reel.js",

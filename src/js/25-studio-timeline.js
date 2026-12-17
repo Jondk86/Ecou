@@ -277,7 +277,7 @@ function arrRecFinish(tStop){
     }});
   if((R.vox||R.vtAfter)&&R.newc)vtAfterRec(R.newc);
   daw.play=daw.loop.on?daw.loop.a:R.gStart;
-  if(made){markDirty();toast(R.early?'Short take kept — you stopped during the count-in, so it starts where the microphone began.':looped&&cyc.length>1?'Recorded '+cyc.length+' passes — switch takes in the clip panel.':'Recording added to the timeline.',2600);}
+  if(made){markDirty();toast(R.early?'Short take kept — you stopped during the count-in, so it starts where the microphone began.':looped&&cyc.length>1?'Recorded '+cyc.length+' passes — swipe over the best part of each take in the clip panel, or tap Pick for me.':'Recording added to the timeline.',2600);}
   renderInsp();dawNeed=true;garReAud();
 }
 /* ---------- VOCAL STUDIO v1: Tune (offline pitch correction, TD-PSOLA), pitch editor, live auto-tune (ecou-vox), harmonies ----------
