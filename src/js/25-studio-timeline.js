@@ -31,7 +31,7 @@ function startAudioClip(c,when,into){
   var foS=when+(cd-into)-fo;if(foS>fiEnd)g.gain.setValueAtTime(gv,foS);
   g.gain.linearRampToValueAtTime(0,when+(cd-into));
   src.connect(g);g.connect(tr.n.in);src.start(when,pos);src.stop(end+0.02);if(offlineRender)offNodes.push({e:end+0.05,n:g});
-  var rec={src:src,g:g,end:end};(arrCtx.srcs||(arrCtx.srcs=[])).push(rec);
+  var rec={src:src,g:g,end:end,cid:c.id};(arrCtx.srcs||(arrCtx.srcs=[])).push(rec);
   src.onended=function(){try{g.disconnect();}catch(e){}};
 }
 function arrStep(g,t){if(typeof lcStep==='function'&&lcStep(g,t))return;
