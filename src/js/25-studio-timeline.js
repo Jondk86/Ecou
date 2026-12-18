@@ -110,7 +110,7 @@ function arrTick(){
     if(daw.loop.on&&arr.g>=daw.loop.b&&arr.g-1>=arr.startG){
       var tj=arr.tl0+(daw.loop.b-arr.g0)*sd;arr.next=tj;arrCutAt(tj);
       arr.g=daw.loop.a;arr.tl0=tj;arr.g0=daw.loop.a;arr.anchors.push({t:tj,g:daw.loop.a});if(arr.anchors.length>8)arr.anchors.shift();
-      if(arr.rec)arr.rec.cyc.push({t:tj,g:daw.loop.a});
+      if(arr.rec)arr.rec.cyc.push({t:tj,g:daw.loop.a});if(seq.rec&&typeof mcWrap==='function')mcWrap(tj);
       schedAuto(tj,daw.loop.a,daw.loop.b,false);arrStartClipsAt(daw.loop.a,tj);fxStateAt(daw.loop.a,tj);
     }else if(!daw.loop.on&&!arr.rec&&!seq.rec&&!arr.jam&&arr.g>=arr.end+4){var wait=Math.max(0,arr.next-now);clearInterval(seq.timer);seq.timer=null;setTimeout(function(){if(seq.mode==='arrange'&&seq.on&&!seq.timer){transportStop();daw.play=0;daw.sx=0;dawNeed=true;}},wait*1000+600);return;}
   }

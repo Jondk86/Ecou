@@ -211,7 +211,7 @@ function renderInsp(){
       '<div class="btn3"><button class="btn" id="ciSplit">Split at playhead</button><button class="btn" id="ciDup">Duplicate</button><button class="btn" id="ciDel">Delete</button></div>'+
       '<div class="btn3"><button class="btn" id="ciR2">Repeat ×2</button><button class="btn" id="ciR4">Repeat ×4</button><button class="btn" id="ciREnd">Repeat to end</button></div>'+
       (c.tx?'<button class="btn" id="ciFrz">Freeze auto clip (make it mine)</button>':c.gen?'<p class="note" style="margin:0">Made by Song › Sections'+(c.user?' · yours now (edited or frozen), rebuilding leaves it alone':' · auto, rewritten when sections change')+'</p>':'')+'<div class="btn3"><button class="btn" id="ciCopy">Copy</button><button class="btn" id="ciPaste">Paste</button><button class="btn" id="ciMute" aria-pressed="'+!!c.mute+'">'+(c.mute?'Unmute':'Mute')+'</button></div>';
-    if(c.type==='pat'){h+='<div class="row"><span class="mu">Pattern</span><div class="chips" id="ciPat">'+PATN.split('').slice(0,patterns.length).map(function(n,i){return '<button data-cp="'+i+'" aria-pressed="'+(i===c.p)+'"'+(patHas(patterns[i])?' class="has"':'')+'>'+n+'</button>';}).join('')+'</div></div><button class="btn" id="ciEdit">Edit pattern '+PATN[c.p]+(c.ti===0?' in Pads':' in Song')+'</button>';}
+    if(c.type==='pat'){h+='<div class="row"><span class="mu">Pattern</span><div class="chips" id="ciPat">'+PATN.split('').slice(0,patterns.length).map(function(n,i){return '<button data-cp="'+i+'" aria-pressed="'+(i===c.p)+'"'+(patHas(patterns[i])?' class="has"':'')+'>'+n+'</button>';}).join('')+'</div></div><button class="btn" id="ciEdit">Edit pattern '+PATN[c.p]+(c.ti===0?' in Pads':' in Song')+'</button>'+mcInspRow(c);}
     else{var b=abuf[c.buf],maxF=Math.max(0.01,Math.min(4,c.dur/2));
       h+='<div class="grid2"><label class="ctl"><span class="row"><span>Clip gain</span><output id="ciGo">'+dec(c.gain||0,1)+' dB</output></span><input type="range" id="ciGain" min="-24" max="12" step="0.1" value="'+(c.gain||0)+'"></label>'+
         '<label class="chk" style="justify-content:space-between"><span>Loop ↻ (repeat when extended)</span><input type="checkbox" id="ciLoop"'+(c.loop?' checked':'')+'></label>'+
@@ -271,7 +271,8 @@ function bindInsp(c){
   $('#ciPaste').addEventListener('click',pasteClip);
   $('#ciMute').addEventListener('click',function(){c.mute=!c.mute;done();});if($('#ciFrz'))$('#ciFrz').addEventListener('click',function(){secFreeze(c);done();toast('Frozen: this clip is yours now. Rebuilding the song leaves it alone.',2400);});
   if(c.type==='pat'){
-    $$('[data-cp]').forEach(function(b){b.addEventListener('click',function(){c.p=+b.getAttribute('data-cp');c.o=0;done();});});
+    $$('[data-cp]').forEach(function(b){b.addEventListener('click',function(){c.p=+b.getAttribute('data-cp');c.o=0;delete c.mt;delete c.mc;delete c.mk;delete c.mov;delete c.mcvs;delete c.mcv;done();});});
+    mcBind(c,done);
     $('#ciEdit').addEventListener('click',function(){setPattern(c.p);if(c.ti===0)showTab('t-pad');else{songSel=c.ti;selectTrack(c.ti);renderTrackSegs();showTab('t-song');}});
   }else{
     $('#ciGain').addEventListener('input',function(e){c.gain=+e.target.value;$('#ciGo').textContent=dec(c.gain,1)+' dB';dawNeed=true;markDirty();});
