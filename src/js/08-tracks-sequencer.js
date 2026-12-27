@@ -210,6 +210,7 @@ function seqTick(){
   if(seq.mode==='loops'){llTick();return;}
   var now=ctx.currentTime,look=0.12;
   while(seq.on&&seq.next<now+look){
+    if(FOL.run)folStep(false);
     var pt=patterns[seq.pat],s=seq.step,t=seq.next,sd=stepDur();
     drumStep(pt,s,t,sd);
     for(var ti=1;ti<tracks.length;ti++){if(tracks[ti].kind!=='keys')continue;var ns=pt.notes[ti]||[];for(var j=0;j<ns.length;j++){var n=ns[j];if(n.s>=s&&n.s<s+1)playNote(ti,n.m,n.v,t+(n.s-s)*sd,Math.max(0.05,n.l*sd));}}

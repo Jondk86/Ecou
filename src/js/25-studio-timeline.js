@@ -101,6 +101,7 @@ function arrBegin(){arr.jump=null;
 function arrTick(){
   var now=ctx.currentTime,look=0.12,sd=stepDur();arrCtx=arr;
   while(seq.on&&arr.next<now+look){
+    if(FOL.run&&folStep(true))sd=daw.tmap?tmSd(arr.g):stepDur();
     if(arr.jump&&arr.g>=arr.jump.at&&arr.g>=arr.startG&&!arr.rec){var J=arr.jump,tj=arr.next;arr.jump=null;arrCutAt(tj);arr.g=J.to;arr.tl0=tj;arr.g0=J.to;arr.anchors.push({t:tj,g:J.to});if(arr.anchors.length>8)arr.anchors.shift();
       schedAuto(tj,J.to,daw.loop.on?daw.loop.b:1e9,false);arrStartClipsAt(J.to,tj);fxStateAt(J.to,tj);(arr.jlog=arr.jlog||[]).push({at:J.at,to:J.to,t:tj});if(arr.jlog.length>16)arr.jlog.shift();if(typeof stJumped==='function')stJumped(J,tj);if(daw.tmap)sd=tmSd(arr.g);}
     var g=arr.g,t=arr.next,gm=((g%16)+16)%16;if(daw.tmap){sd=tmSd(g);if(gm===0&&g>=arr.startG){arr.anchors.push({t:t,g:g});if(arr.anchors.length>8)arr.anchors.shift();}}
