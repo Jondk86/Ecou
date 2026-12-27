@@ -31,10 +31,10 @@ function startAudioClip(c,when,into){
   var foS=when+(cd-into)-fo;if(foS>fiEnd)g.gain.setValueAtTime(gv,foS);
   g.gain.linearRampToValueAtTime(0,when+(cd-into));
   src.connect(g);g.connect(tr.n.in);src.start(when,pos);src.stop(end+0.02);if(offlineRender)offNodes.push({e:end+0.05,n:g});
-  var rec={src:src,g:g,end:end};(arrCtx.srcs||(arrCtx.srcs=[])).push(rec);
+  var rec={src:src,g:g,end:end,cid:c.id};(arrCtx.srcs||(arrCtx.srcs=[])).push(rec);
   src.onended=function(){try{g.disconnect();}catch(e){}};
 }
-function arrStep(g,t){
+function arrStep(g,t){if(typeof lcStep==='function'&&lcStep(g,t))return;
   var sd=tmSd(g);
   for(var ci=0;ci<daw.clips.length;ci++){var c=daw.clips[ci];if(c.mute)continue;
     if(c.type==='pat'){
@@ -87,7 +87,7 @@ function fxStateAt(g,t){if(!PF)return;Object.keys(pfHeld).forEach(function(k){if
   (daw.fx||[]).forEach(function(x){if(!pfUser[x.id]&&x.s<g&&x.e>g)pfOn(x.id,x.a||1,t);});}
 function fxOffAll(){if(!PF||(seq.on&&seq.mode==='arrange'))return;Object.keys(pfHeld).forEach(function(k){if(!pfUser[k])pfOff(k);});}
 function fxFaderUI(){var el=document.getElementById('pfFader'),o=document.getElementById('pfFo');if(!el)return;el.value=pfFader;if(o)o.textContent=Math.abs(pfFader)<0.03?'open':(pfFader<0?'low-pass '+Math.round(-pfFader*100)+'%':'high-pass '+Math.round(pfFader*100)+'%');}
-function arrStartClipsAt(g,t){var sd=stepDur();daw.clips.forEach(function(c){if(c.type==='aud'&&!c.mute&&c.s<g&&clipEnd(c)>g)startAudioClip(c,t,(g-c.s)*sd);});}
+function arrStartClipsAt(g,t){if(typeof lcOwn==='function'&&lcOwn())return;var sd=stepDur();daw.clips.forEach(function(c){if(c.type==='aud'&&!c.mute&&c.s<g&&clipEnd(c)>g)startAudioClip(c,t,(g-c.s)*sd);});}
 function arrCutAt(tj){arr.srcs=arr.srcs.filter(function(r){if(r.end<=tj)return r.end>ctx.currentTime;try{r.g.gain.cancelScheduledValues(tj);r.g.gain.setTargetAtTime(0,tj,0.004);r.src.stop(tj+0.04);}catch(e){}return false;});}
 function arrBegin(){arr.jump=null;
   var sd=stepDur(),pre=arr.pre||0,g=Math.max(0,Math.floor(daw.play+1e-6));arr.pre=0;
@@ -101,6 +101,7 @@ function arrBegin(){arr.jump=null;
 function arrTick(){
   var now=ctx.currentTime,look=0.12,sd=stepDur();arrCtx=arr;
   while(seq.on&&arr.next<now+look){
+    if(FOL.run&&folStep(true))sd=daw.tmap?tmSd(arr.g):stepDur();
     if(arr.jump&&arr.g>=arr.jump.at&&arr.g>=arr.startG&&!arr.rec){var J=arr.jump,tj=arr.next;arr.jump=null;arrCutAt(tj);arr.g=J.to;arr.tl0=tj;arr.g0=J.to;arr.anchors.push({t:tj,g:J.to});if(arr.anchors.length>8)arr.anchors.shift();
       schedAuto(tj,J.to,daw.loop.on?daw.loop.b:1e9,false);arrStartClipsAt(J.to,tj);fxStateAt(J.to,tj);(arr.jlog=arr.jlog||[]).push({at:J.at,to:J.to,t:tj});if(arr.jlog.length>16)arr.jlog.shift();if(typeof stJumped==='function')stJumped(J,tj);if(daw.tmap)sd=tmSd(arr.g);}
     var g=arr.g,t=arr.next,gm=((g%16)+16)%16;if(daw.tmap){sd=tmSd(g);if(gm===0&&g>=arr.startG){arr.anchors.push({t:t,g:g});if(arr.anchors.length>8)arr.anchors.shift();}}
@@ -110,7 +111,7 @@ function arrTick(){
     if(daw.loop.on&&arr.g>=daw.loop.b&&arr.g-1>=arr.startG){
       var tj=arr.tl0+(daw.loop.b-arr.g0)*sd;arr.next=tj;arrCutAt(tj);
       arr.g=daw.loop.a;arr.tl0=tj;arr.g0=daw.loop.a;arr.anchors.push({t:tj,g:daw.loop.a});if(arr.anchors.length>8)arr.anchors.shift();
-      if(arr.rec)arr.rec.cyc.push({t:tj,g:daw.loop.a});
+      if(arr.rec)arr.rec.cyc.push({t:tj,g:daw.loop.a});if(seq.rec&&typeof mcWrap==='function')mcWrap(tj);
       schedAuto(tj,daw.loop.a,daw.loop.b,false);arrStartClipsAt(daw.loop.a,tj);fxStateAt(daw.loop.a,tj);
     }else if(!daw.loop.on&&!arr.rec&&!seq.rec&&!arr.jam&&arr.g>=arr.end+4){var wait=Math.max(0,arr.next-now);clearInterval(seq.timer);seq.timer=null;setTimeout(function(){if(seq.mode==='arrange'&&seq.on&&!seq.timer){transportStop();daw.play=0;daw.sx=0;dawNeed=true;}},wait*1000+600);return;}
   }
@@ -166,7 +167,7 @@ function removeTrack(i){
   var t=tracks[i];if(!t||i<4)return;
   if(seq.on)transportStop();patterns.forEach(function(pt){if(pt.notes.length>i)pt.notes.splice(i,1);});if(selTrack===i){selTrack=1;loadSound(1);}if(songSel>=i)songSel=1;
   if(t.n){try{t.n.out.disconnect();t.n.sr.disconnect();t.n.sd.disconnect();t.n.ar.disconnect();t.n.ad.disconnect();}catch(e){}}
-  daw.clips=daw.clips.filter(function(c){return c.ti!==i;});daw.clips.forEach(function(c){if(c.ti>i)c.ti--;});
+  if(typeof lcTrackRemoved==='function')lcTrackRemoved(i);daw.clips=daw.clips.filter(function(c){return c.ti!==i;});daw.clips.forEach(function(c){if(c.ti>i)c.ti--;});
   if(t.n&&t.n.insN)insTear(t.n);mxKeyRemap(i);alTrackRemoved(i);tracks.splice(i,1);if(daw.lane>=tracks.length)daw.lane=tracks.length-1;if(typeof spSel!=='undefined'&&spSel>=tracks.length)spSel=0;
   daw.sel=null;tracks.forEach(function(x,j){trackRoute(j);});insRebuildAll();if(mxSel!=null&&mxSel!=='rA'&&mxSel!=='rB'&&mxSel!=='mst'&&!tracks[+mxSel])mxSel=null;
   renderMixer();renderSpUI();renderTrackSegs();renderDawHeads();renderInsp();dawNeed=true;markDirty();
@@ -277,7 +278,7 @@ function arrRecFinish(tStop){
     }});
   if((R.vox||R.vtAfter)&&R.newc)vtAfterRec(R.newc);
   daw.play=daw.loop.on?daw.loop.a:R.gStart;
-  if(made){markDirty();toast(R.early?'Short take kept — you stopped during the count-in, so it starts where the microphone began.':looped&&cyc.length>1?'Recorded '+cyc.length+' passes — switch takes in the clip panel.':'Recording added to the timeline.',2600);}
+  if(made){markDirty();toast(R.early?'Short take kept — you stopped during the count-in, so it starts where the microphone began.':looped&&cyc.length>1?'Recorded '+cyc.length+' passes — swipe over the best part of each take in the clip panel, or tap Pick for me.':'Recording added to the timeline.',2600);}
   renderInsp();dawNeed=true;garReAud();
 }
 /* ---------- VOCAL STUDIO v1: Tune (offline pitch correction, TD-PSOLA), pitch editor, live auto-tune (ecou-vox), harmonies ----------

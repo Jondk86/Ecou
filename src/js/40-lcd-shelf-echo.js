@@ -41,7 +41,8 @@ function tRecGo(){var id=showTab.cur;
   var m={'t-song':'#trRec','t-pad':'#jamRec','t-fx':'#rec'}[id];if(m){$(m).click();return;}   /* note / output recorders, no mic */
   if(arr.rec){transportStop();return;}if(seq.on&&seq.rec){noteRecStop();return;}
   if(id==='t-daw'){dawRecord();return;}                                   /* routes by lane, see dawRecord */
-  if(id==='t-mod'){noteRecStart();return;}                                 /* synth/morph + keyboard: notes */
+  if(id==='t-mod'){noteRecStart();return;}
+  if(id==='t-ln'){if(LC.on)lcHalt();noteRecStart();return;}              /* Clip Launcher: keyboard notes onto the Studio timeline, never the mic */                                 /* synth/morph + keyboard: notes */
   if(id==='t-ins'||id==='t-cap'){recAsk(id,function(){noteRecStart();},function(){startCapture('A');});return;}}
 /* ---------- design v2: Home, sounds & ideas shelf, Echo Drop ---------- */
 var SHELF=SHELF||[],ECHO={rec:false,down:0,pend:false,raf:0,pk:[],ci:0,item:null,on:true,ti:1,tap:false};

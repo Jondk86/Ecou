@@ -21,13 +21,27 @@ function smpLoad(id){
 }
 /* replace the stand-in sound on every track that uses this recorded instrument */
 function smpUpgrade(sid){
-  tracks.forEach(function(t,ti){var S=ti===selTrack?null:t.sound;if(S&&S.slots&&S.slots.A&&S.slots.A.stock===sid){var nw=stockSlot(sid);if(nw)S.slots.A=nw;}});
-  if(slots.A&&slots.A.stock===sid){var s=stockSlot(sid);if(s){slots.A=s;try{slotUI('A');saveSound(selTrack);}catch(e){}}}
+  tracks.forEach(function(t,ti){var S=ti===selTrack?null:t.sound;if(S&&S.slots&&S.slots.A&&S.slots.A.stock===sid){var nw=stockSlot(sid);if(nw)S.slots.A=nw;}if(S&&S.slots&&S.slots.B&&S.slots.B.stock===sid){var nb=stockSlot(sid);if(nb)S.slots.B=nb;}});
+  ['A','B'].forEach(function(k){if(slots[k]&&slots[k].stock===sid){var s=stockSlot(sid);if(s){slots[k]=s;try{slotUI(k);saveSound(selTrack);}catch(e){}}}});
   try{renderStockChips();}catch(e){}try{if(typeof garSoundSel==='function')garSoundSel();}catch(e){}
 }
 function smpEnsure(sid,quiet){var D=STOCK[sid];if(!D||!D.smp||SMP.cache[D.smp]||SMP.fail[D.smp])return;
   if(!quiet&&!SMP.loading[D.smp])toast('Loading '+D.name+'…',1400);
   smpLoad(D.smp).then(function(){smpUpgrade(sid);if(!quiet)toast(D.name+' ready.',1000);},function(){if(!quiet)toast(D.name+' could not be loaded, so a synthesized version plays. Check your connection.',3200);});}
+/* recorded instruments the project uses that are not decoded yet: {stockId: sampleSet} */
+function sndWanted(){var w={},chk=function(s){var D=s&&s.stock&&STOCK[s.stock];if(D&&D.smp&&!SMP.cache[D.smp]&&!SMP.fail[D.smp])w[s.stock]=D.smp;};
+  tracks.forEach(function(t){var S=t.sound;if(S&&S.slots){chk(S.slots.A);chk(S.slots.B);}});chk(slots.A);chk(slots.B);return w;}
+function sndPending(){return !!ctx&&Object.keys(sndWanted()).length>0;}
+/* load (or join the load of) every recorded instrument in use, then swap the stand-ins out; playback and renders await this.
+   A failed set is reported, never used silently. */
+var SNDW=null;
+function sndWait(){if(!ctx)return Promise.resolve();var w=sndWanted(),ids=Object.keys(w);if(!ids.length)return SNDW||Promise.resolve();
+  if(!SNDW){document.body.classList.add('snd-loading');toast('Loading sounds…',3200);
+    SNDW=Promise.all(ids.map(function(id){return smpLoad(w[id]).then(function(){smpUpgrade(id);return null;},function(){return STOCK[id].name;});})).then(function(bad){
+      SNDW=null;document.body.classList.remove('snd-loading');bad=bad.filter(Boolean);
+      if(bad.length)toast(bad.join(', ')+' could not be loaded, so a synthesized stand-in plays. Check your connection.',3200);
+      return sndPending()?sndWait():null;});}
+  return SNDW;}
 /* velocity-aware zone pick: nearest pitch, then the layer that matches how hard the note is played */
 function zoneFor(slot,freq,vel){if(!slot.zones)return slot;var best=slot.zones[0],bd=1e9;slot.zones.forEach(function(z){var d=Math.abs(Math.log(freq/z.root));if(d<bd-1e-9){bd=d;best=z;}});
   if(best.vn>1){var want=vel==null?best.vn:Math.min(best.vn,1+Math.floor(clamp(vel,0,0.999)*best.vn*1.15));slot.zones.forEach(function(z){if(z.m===best.m&&z.v===want)best=z;});}return best;}

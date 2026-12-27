@@ -3,12 +3,16 @@
    Playback, offline render, stems and the DAW package all play one cached render of the source with the regions applied
    (startAudioClip -> cfxBufOf). Outside a region the samples are copied untouched (bit-exact); inside, the effect fades in and
    out over 20 ms (raised-cosine, equal gain) so the edges never click. Lo-Fi is the Lo-Fi FX quantiser (crushCurve) + hold + tone. */
-var CFXT={lofi:{n:'Lo-Fi',col:'#FFB15C',p:{bits:6,rate:11025,tone:5000}},tune:{n:'Tune',col:'#5CE1E6',p:{st:'hard',k:-1,mi:0}},tel:{n:'Telephone',col:'#B69CFF',p:{}},
+var CFXT={lofi:{n:'Lo-Fi',col:'#FFB15C',p:{bits:6,rate:11025,tone:5000,mix:50,hp:400,lp:3000,drv:20}},tune:{n:'Tune',col:'#5CE1E6',p:{st:'hard',k:-1,mi:0}},tel:{n:'Telephone',col:'#B69CFF',p:{mix:50,hp:400,lp:3000,drv:20}},
   rev:{n:'Reverse',col:'#FF8FB5',p:{}},gain:{n:'Gain',col:'#7CF29A',p:{db:-6}},mute:{n:'Mute',col:'#9AA0B4',p:{}},pitch:{n:'Pitch',col:'#FFC94D',p:{sm:2}}};
-var CFXP={bits:['Bits',4,16,1,' bit'],rate:['Rate',1000,44100,1,' Hz'],tone:['Tone',500,18000,1,' Hz'],db:['Gain',-24,12,0.5,' dB'],sm:['Semitones',-12,12,1,' st'],k:['Key',-1,11,1,''],mi:['Minor',0,1,1,'']};
+/* character effects (spec 1): Mix 0-100 % dry/wet up front; High-pass, Low-pass, Drive behind a disclosure. Mix 0 % = the region is skipped (bit-exact bypass). */
+var CFXCH={lofi:1,tel:1},CFXADV={hp:1,lp:1,drv:1};
+var CFXP={mix:['Mix',0,100,1,' %'],hp:['High-pass',100,1000,10,' Hz'],lp:['Low-pass',1500,8000,50,' Hz'],drv:['Drive',0,100,1,' %'],bits:['Bits',4,16,1,' bit'],rate:['Rate',1000,44100,1,' Hz'],tone:['Tone',500,18000,1,' Hz'],db:['Gain',-24,12,0.5,' dB'],sm:['Semitones',-12,12,1,' st'],k:['Key',-1,11,1,''],mi:['Minor',0,1,1,'']};
 var CFX={cache:{},keys:[],xf:0.02,sel:{},ed:null,byp:false,au:null,sk:null,ssel:null,sed:{},nid:0};
-function cfxNorm(rg){if(!Array.isArray(rg))return [];return rg.filter(function(r){return r&&CFXT[r.fx]&&isFinite(+r.a)&&isFinite(+r.b)&&+r.b>+r.a;}).slice(0,32).map(function(r){var D=CFXT[r.fx].p,p={};
-  for(var k in D){var v=r.p&&r.p[k]!=null?r.p[k]:D[k];if(typeof D[k]==='number'){v=+v;if(!isFinite(v))v=D[k];if(CFXP[k])v=clamp(v,CFXP[k][1],CFXP[k][2]);}else v=VTSTY[v]?String(v):D[k];p[k]=v;}
+function cfxNorm(rg){if(!Array.isArray(rg))return [];return rg.filter(function(r){return r&&CFXT[r.fx]&&isFinite(+r.a)&&isFinite(+r.b)&&+r.b>+r.a;}).slice(0,32).map(function(r){var D=CFXT[r.fx].p,p={},rp=r.p;
+  /* regions saved before Mix existed keep their sound: full wet; Telephone 320 Hz-3.4 kHz with its old drive, Lo-Fi without the shape filters */
+  if(CFXCH[r.fx]&&rp&&typeof rp==='object'&&rp.mix==null)rp=Object.assign({},rp,r.fx==='tel'?{mix:100,hp:320,lp:3400,drv:30}:{mix:100,hp:100,lp:8000,drv:0});
+  for(var k in D){var v=rp&&rp[k]!=null?rp[k]:D[k];if(typeof D[k]==='number'){v=+v;if(!isFinite(v))v=D[k];if(CFXP[k])v=clamp(v,CFXP[k][1],CFXP[k][2]);}else v=VTSTY[v]?String(v):D[k];p[k]=v;}
   return {id:String(r.id||('r'+Date.now().toString(36)+(++CFX.nid))),a:Math.max(0,+r.a),b:+r.b,fx:r.fx,p:p};});}
 function cfxNormRgs(o){var out={};if(o&&typeof o==='object')SMK.forEach(function(k){var r=cfxNorm(o[k]);if(r.length)out[k]=r;});return out;}
 /* one effect on a segment (chans with margin); i0..i1 is the region inside the segment */
@@ -16,36 +20,40 @@ function cfxFx(seg,sr,r,i0,i1){var p=r.p,n=seg[0].length,map=function(f){return 
   if(r.fx==='mute')return map(function(){});
   if(r.fx==='gain'){var g=dbg(p.db);return map(function(x,y){for(var i=0;i<n;i++)y[i]=x[i]*g;});}
   if(r.fx==='rev')return map(function(x,y){y.set(x);for(var i=i0;i<i1;i++)y[i]=x[i1-1-(i-i0)];});
-  if(r.fx==='lofi'){var L=Math.pow(2,Math.round(p.bits))/2,h=sr/Math.min(p.rate,sr),tn=Math.min(p.tone,sr*0.45);
-    return map(function(x,y){var ph=0,hv=0,i;for(i=0;i<n;i++){if(ph<=0){var v=x[i];v=v>1?1:v<-1?-1:v;hv=Math.round(v*L)/L;ph+=h;}ph-=1;y[i]=hv;}y.set(biq(biq(y,'lp',tn,0.707,sr),'lp',tn,0.707,sr));});}
-  if(r.fx==='tel')return map(function(x,y){var z=biq(biq(biq(biq(x,'hp',320,0.707,sr),'hp',320,0.707,sr),'lp',3400,0.707,sr),'lp',3400,0.707,sr),k=Math.tanh(2.2);for(var i=0;i<n;i++)y[i]=1.4*Math.tanh(2.2*z[i])/k;});
+  if(CFXCH[r.fx])return map(function(x,y){var P=cfxChar(r.fx,p,sr);for(var i=0;i<n;i++)y[i]=P(x[i]);});
   if(r.fx==='pitch'){var d=n/sr,J=tsEngine(seg,sr,{O:[0,d],S:[0,d],Q:[p.sm],off:0,loop:false},{fm:seg.length>0,warp:typeof vmWarp==='function'?vmWarp:null}),g2=0;while(!J.done&&g2++<1e6)J.step(1e6);
     return seg.map(function(_,c){var y=new Float32Array(n),o=J.out[Math.min(c,J.out.length-1)];y.set(o.subarray(0,Math.min(n,o.length)));return y;});}
   if(r.fx==='tune'){var b=new AudioBuffer({length:n,sampleRate:sr,numberOfChannels:seg.length});seg.forEach(function(x,c){b.copyToChannel(x,c);});
     var v=vtDef(VTSTY[p.st]?p.st:'hard');if(p.k>=0){v.k=Math.round(p.k);v.sc=p.mi?'aeolian':'ionian';}else v.sc='chrom';var R=vtRenderBuf(b,v,null);
     return seg.map(function(_,c){return new Float32Array(R.buf.getChannelData(Math.min(c,R.buf.numberOfChannels-1)));});}
   return seg;}
+/* one channel of a character effect as a per-sample processor (shared by cfxFx and the sliced cfxJob, so both give the same samples).
+   Lo-Fi: hold + quantise + 2x2-pole tone; both: 4-pole high-pass, 4-pole low-pass, tanh drive with unity small-signal gain (Lo-Fi: HP at 100 Hz / LP at 8 kHz = off) */
+function cfxChar(fx,p,sr){var ny=sr*0.45,F=[],lf=fx==='lofi',L=0,h=1,ph=0,hv=0,kd=p.drv>0?1+p.drv/25:0;
+  if(lf){L=Math.pow(2,Math.round(p.bits))/2;h=sr/Math.min(p.rate,sr);var tn=Math.min(p.tone,ny);F.push(cfxBq('lp',tn,0.707,sr),cfxBq('lp',tn,0.707,sr));}
+  if(!(lf&&p.hp<=100))F.push(cfxBq('hp',p.hp,0.707,sr),cfxBq('hp',p.hp,0.707,sr));
+  if(!(lf&&p.lp>=8000)){var lq=Math.min(p.lp,ny);F.push(cfxBq('lp',lq,0.707,sr),cfxBq('lp',lq,0.707,sr));}
+  return function(x){var v=x;if(lf){if(ph<=0){var c=x>1?1:x<-1?-1:x;hv=Math.round(c*L)/L;ph+=h;}ph-=1;v=hv;}for(var j=0;j<F.length;j++)v=cfxBqS(F[j],v);return kd?Math.tanh(kd*v)/kd:v;};}
+function cfxWet(r){return CFXCH[r.fx]?clamp(+r.p.mix,0,100)/100:1;}
 /* all regions of a list on copies of the channels */
 function cfxApply(chs,sr,rg){var out=chs.map(function(c){return new Float32Array(c);}),len=out[0].length;
   (rg||[]).forEach(function(r){cfxRegion(out,sr,r);});return out;}
-function cfxRegion(out,sr,r){var len=out[0].length,a=Math.max(0,Math.round(r.a*sr)),b=Math.min(len,Math.round(r.b*sr));if(b-a<64)return;
+function cfxRegion(out,sr,r){var len=out[0].length,a=Math.max(0,Math.round(r.a*sr)),b=Math.min(len,Math.round(r.b*sr)),wm=cfxWet(r);if(b-a<64||!(wm>0))return;
   var M=Math.round(0.05*sr),xa=Math.max(0,a-M),xb=Math.min(len,b+M),seg=out.map(function(c){return c.slice(xa,xb);}),y=cfxFx(seg,sr,r,a-xa,b-xa),F=Math.max(1,Math.min(Math.round(CFX.xf*sr),(b-a)>>1));
-  for(var ch=0;ch<out.length;ch++){var o=out[ch],yc=y[Math.min(ch,y.length-1)];for(var i=a;i<b;i++){var u=Math.min(1,(i-a+0.5)/F,(b-i-0.5)/F),w=u>=1?1:0.5-0.5*Math.cos(Math.PI*u);o[i]=o[i]+(yc[i-xa]-o[i])*w;}}}
+  for(var ch=0;ch<out.length;ch++){var o=out[ch],yc=y[Math.min(ch,y.length-1)];for(var i=a;i<b;i++){var u=Math.min(1,(i-a+0.5)/F,(b-i-0.5)/F),w=(u>=1?1:0.5-0.5*Math.cos(Math.PI*u))*wm;o[i]=o[i]+(yc[i-xa]-o[i])*w;}}}
 /* the same render in ~10 ms slices (no long task on phones): Lo-Fi, Telephone, Gain, Mute and Reverse stream in 16k-sample chunks with
    stateful filters (same arithmetic as biq, so the result equals cfxApply sample for sample); Tune and Pitch run as one step */
 function cfxBq(type,f,q,sr){var w=2*Math.PI*f/sr,c=Math.cos(w),s=Math.sin(w),a=s/(2*q),o={a0:1+a,a1:-2*c,a2:1-a,x1:0,x2:0,y1:0,y2:0};if(type==='lp'){o.b0=(1-c)/2;o.b1=1-c;o.b2=(1-c)/2;}else{o.b0=(1+c)/2;o.b1=-(1+c);o.b2=(1+c)/2;}return o;}
 function cfxBqS(F,x){var v=(F.b0*x+F.b1*F.x1+F.b2*F.x2-F.a1*F.y1-F.a2*F.y2)/F.a0;F.x2=F.x1;F.x1=x;F.y2=F.y1;F.y1=v;return v;}
-function cfxJob(out,sr,r){var len=out[0].length,a=Math.max(0,Math.round(r.a*sr)),b=Math.min(len,Math.round(r.b*sr)),p=r.p;if(b-a<64)return function(){return true;};
+function cfxJob(out,sr,r){var len=out[0].length,a=Math.max(0,Math.round(r.a*sr)),b=Math.min(len,Math.round(r.b*sr)),p=r.p,wm=cfxWet(r);if(b-a<64||!(wm>0))return function(){return true;};
   if(!/^(lofi|tel|gain|mute|rev)$/.test(r.fx))return function(){cfxRegion(out,sr,r);return true;};
   var xa=Math.max(0,a-Math.round(0.05*sr)),F=Math.max(1,Math.min(Math.round(CFX.xf*sr),(b-a)>>1)),pos=r.fx==='lofi'||r.fx==='tel'?xa:a,src=null,g=r.fx==='gain'?dbg(p.db):0,
-    L=Math.pow(2,Math.round(p.bits||8))/2,h=sr/Math.min(p.rate||sr,sr),tn=Math.min(p.tone||5000,sr*0.45),k=Math.tanh(2.2),
-    st=out.map(function(){return r.fx==='lofi'?{ph:0,hv:0,f:[cfxBq('lp',tn,0.707,sr),cfxBq('lp',tn,0.707,sr)]}:{f:[cfxBq('hp',320,0.707,sr),cfxBq('hp',320,0.707,sr),cfxBq('lp',3400,0.707,sr),cfxBq('lp',3400,0.707,sr)]};});
+    st=out.map(function(){return CFXCH[r.fx]?{P:cfxChar(r.fx,p,sr)}:{};});
   return function(){if(r.fx==='rev'&&!src)src=out.map(function(c){return c.slice(a,b);});var e=Math.min(b,pos+16384);
-    for(var ch=0;ch<out.length;ch++){var o=out[ch],S=st[ch],f=S.f;for(var i=pos;i<e;i++){var x=o[i],y;
-      if(r.fx==='lofi'){if(S.ph<=0){var v=x>1?1:x<-1?-1:x;S.hv=Math.round(v*L)/L;S.ph+=h;}S.ph-=1;y=cfxBqS(f[1],cfxBqS(f[0],S.hv));}
-      else if(r.fx==='tel'){y=1.4*Math.tanh(2.2*cfxBqS(f[3],cfxBqS(f[2],cfxBqS(f[1],cfxBqS(f[0],x)))))/k;}
+    for(var ch=0;ch<out.length;ch++){var o=out[ch],S=st[ch];for(var i=pos;i<e;i++){var x=o[i],y;
+      if(S.P)y=S.P(x);
       else if(r.fx==='gain')y=x*g;else if(r.fx==='mute')y=0;else y=src[ch][b-1-i];
-      if(i<a)continue;var u=Math.min(1,(i-a+0.5)/F,(b-i-0.5)/F),w=u>=1?1:0.5-0.5*Math.cos(Math.PI*u);o[i]=x+(y-x)*w;}}
+      if(i<a)continue;var u=Math.min(1,(i-a+0.5)/F,(b-i-0.5)/F),w=(u>=1?1:0.5-0.5*Math.cos(Math.PI*u))*wm;o[i]=x+(y-x)*w;}}
     pos=e;return pos>=b;};}
 function cfxApplyAsync(chs,sr,rg){var len=chs[0].length,out=chs.map(function(){return new Float32Array(len);}),ci=0,jobs=[function(){var e=Math.min(len,ci+(1<<19));out.forEach(function(o,c){o.set(chs[c].subarray(ci,e),ci);});ci=e;return ci>=len;}];
   (rg||[]).forEach(function(r){var J=null;jobs.push(function(){if(!J)J=cfxJob(out,sr,r);return J();});});
@@ -83,7 +91,9 @@ function cfxInspRow(c){if(!c||c.type!=='aud')return '';var g0=c.s,g1=clipEnd(c),
   return h;}
 function cfxParams(r){var D=CFXT[r.fx].p;if(r.fx==='tune')return '<div class="chips">'+Object.keys(VTSTY).map(function(s){return '<button data-cfst="'+s+'" data-r="'+r.id+'" aria-pressed="'+(r.p.st===s)+'">'+VTSTY[s].n+'</button>';}).join('')+'</div><label class="ctl"><span>Key</span><select data-cfk="'+r.id+'" aria-label="Key"><option value="-1">Chromatic (every note)</option>'+
     [0,1,2,3,4,5,6,7,8,9,10,11].map(function(k){return '<option value="'+k+'"'+(r.p.k===k&&!r.p.mi?' selected':'')+'>'+GNOTE[k]+' major</option><option value="'+(k+12)+'"'+(r.p.k===k&&r.p.mi?' selected':'')+'>'+GNOTE[k]+' minor</option>';}).join('')+'</select></label>';
-  return Object.keys(D).map(function(k){var d=CFXP[k];return '<label class="ctl"><span class="row"><span>'+d[0]+'</span><output>'+dec(r.p[k],d[3]<1?1:0)+d[4]+'</output></span><input type="range" min="'+d[1]+'" max="'+d[2]+'" step="'+d[3]+'" value="'+r.p[k]+'" data-cfp="'+k+'" data-r="'+r.id+'" aria-label="'+d[0]+'"></label>';}).join('');}
+  var one=function(k){var d=CFXP[k];return '<label class="ctl"><span class="row"><span>'+d[0]+'</span><output>'+dec(r.p[k],d[3]<1?1:0)+d[4]+'</output></span><input type="range" min="'+d[1]+'" max="'+d[2]+'" step="'+d[3]+'" value="'+r.p[k]+'" data-cfp="'+k+'" data-r="'+r.id+'" aria-label="'+d[0]+'"></label>';},ks=Object.keys(D),adv=ks.filter(function(k){return CFXADV[k];});
+  return ks.filter(function(k){return !CFXADV[k];}).map(one).join('')+(adv.length?'<details class="dpro cfxshape"'+(CFX.shOpen?' open':'')+'><summary>Shape: high-pass, low-pass, drive</summary>'+adv.map(one).join('')+'</details>':'');}
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.classList&&d.classList.contains('cfxshape'))CFX.shOpen=d.open;},true);
 function cfxStop(){var a=CFX.au;CFX.au=null;if(a){try{a.stop();}catch(e){}}}
 function cfxChanged(c,keepUi){c.rg=cfxNorm(c.rg);if(!c.rg.length)delete c.rg;else cfxWarm(c);dawNeed=true;markDirty();if(!keepUi)renderInsp();}
 function cfxBindInsp(c){var el=$('#cfxCard');if(!el||!c)return;var S=CFX.sel[c.id],find=function(id){return (c.rg||[]).filter(function(r){return r.id===id;})[0];};

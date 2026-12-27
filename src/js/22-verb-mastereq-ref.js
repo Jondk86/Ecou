@@ -26,14 +26,14 @@ function rbj(type,f,q,gdb,sr){var A=Math.pow(10,gdb/40),w=2*Math.PI*f/sr,c=Math.
 function eqJS(x,sr){MQB.forEach(function(b,i){if(!MQG[i])return;var k=rbj(b.t,MQF[i],MQQ[i],MQG[i],sr),x1=0,x2=0,y1=0,y2=0;for(var n=0;n<x.length;n++){var v=k[0]*x[n]+k[1]*x1+k[2]*x2-k[3]*y1-k[4]*y2;x2=x1;x1=x[n];y2=y1;y1=v;x[n]=v;}});return x;}
 /* tonal fingerprint: power share per master-EQ band (dB), from a mono mix */
 var BANDS=[[20,95],[95,250],[250,630],[630,1600],[1600,5000],[5000,16000]];
-function bandProfile(mono,sr){var N2=8192,F=fftInit(N2),re=new Float64Array(N2),im=new Float64Array(N2),P=new Float64Array(N2/2),win=new Float64Array(N2),cnt=0;for(var i=0;i<N2;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N2);
+function bandProfile(mono,sr,bands){var N2=8192,F=fftInit(N2),re=new Float64Array(N2),im=new Float64Array(N2),P=new Float64Array(N2/2),win=new Float64Array(N2),cnt=0;for(var i=0;i<N2;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N2);
   var hop=Math.max(N2,Math.floor(mono.length/220));for(var s=0;s+N2<=mono.length;s+=hop){for(i=0;i<N2;i++){re[i]=mono[s+i]*win[i];im[i]=0;}fft(F,re,im,false);for(i=0;i<N2/2;i++)P[i]+=re[i]*re[i]+im[i]*im[i];cnt++;}
-  var tot=0,b=BANDS.map(function(r){var e=0;for(var k=Math.floor(r[0]*N2/sr);k<Math.min(N2/2,Math.ceil(r[1]*N2/sr));k++)e+=P[k];tot+=e;return e;});return b.map(function(e){return 10*Math.log10(e/(tot||1)+1e-12);});}
+  var tot=0,b=(bands||BANDS).map(function(r){var e=0;for(var k=Math.floor(r[0]*N2/sr);k<Math.min(N2/2,Math.ceil(r[1]*N2/sr));k++)e+=P[k];tot+=e;return e;});return b.map(function(e){return 10*Math.log10(e/(tot||1)+1e-12);});}
 function monoOf(b){var n=b.length,m=new Float32Array(n);for(var c=0;c<b.numberOfChannels;c++){var d=b.getChannelData(c);for(var i=0;i<n;i++)m[i]+=d[i]/b.numberOfChannels;}return m;}
 var REF=null,MIXP=null;
 function loadRef(file){if(!file||!ensureAudio())return;$('#refInfo').textContent='Analysing…';
   file.arrayBuffer().then(decodeAB).then(function(b){var chs=[];for(var c=0;c<Math.min(2,b.numberOfChannels);c++)chs.push(b.getChannelData(c));
-    REF={name:(file.name||'reference').replace(/\.[^.]+$/,''),lufs:loudness(chs,b.sampleRate),tp:truePeak(chs),prof:bandProfile(monoOf(b),b.sampleRate)};
+    REF={name:(file.name||'reference').replace(/\.[^.]+$/,''),lufs:loudness(chs,b.sampleRate),tp:truePeak(chs),prof:bandProfile(monoOf(b),b.sampleRate)};try{REF.oct=bandProfile(monoOf(b),b.sampleRate,OCTB);}catch(e){}
     $('#refInfo').textContent=REF.name+' · '+dec(REF.lufs,1)+' LUFS · TP '+dec(REF.tp,1)+' dBTP';$('#refCmp').disabled=false;renderRef();toast('Reference loaded. Tap Compare to analyse your mix against it.',2400);})
   .catch(function(){$('#refInfo').textContent='Couldn’t decode that file.';});}
 function compareRef(){if(!REF||!ensureAudio())return;var btn=$('#refCmp');btn.textContent='Rendering your mix…';

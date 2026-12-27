@@ -126,7 +126,7 @@ function drawDaw(pos){
     var col=DAWCOL[c.ti%DAWCOL.length],sel=c.id===daw.sel;
     g.globalAlpha=c.mute?0.35:1;g.fillStyle=hexA(col,0.22);rr(g,x0,y,Math.max(2,w),h,6);g.fill();
     g.save();g.beginPath();g.rect(Math.max(0,x0),y,Math.min(W,x0+w)-Math.max(0,x0),h);g.clip();
-    g.fillStyle=hexA(col,0.9);g.font='700 11px Inter, system-ui, sans-serif';g.fillText(clipName(c)+(c.type==='aud'&&c.takes&&c.takes.length>1?'  ·  take '+(c.takes.indexOf(c.buf)+1)+'/'+c.takes.length:'')+(c.loop?'  ↻':''),Math.max(x0,0)+6,y+13);
+    g.fillStyle=hexA(col,0.9);g.font='700 11px Inter, system-ui, sans-serif';g.fillText(clipName(c)+(c.type==='aud'&&c.takes&&c.takes.length>1?(c.comp?'  ·  comp of '+c.takes.length:'  ·  take '+(c.takes.indexOf(c.buf)+1)+'/'+c.takes.length):'')+(c.loop?'  ↻':''),Math.max(x0,0)+6,y+13);
     if(c.type==='pat')drawPatClip(g,c,x0,y+17,w,h-20,col);else{drawAudClip(g,c,x0,y+17,w,h-20,col);if(c.rg&&c.rg.length)cfxDraw(g,c,x0,y,w,h);}
     g.restore();
     g.lineWidth=sel?2:1;g.strokeStyle=sel?'#F4F4F7':hexA(col,0.75);rr(g,x0+0.5,y+0.5,Math.max(2,w)-1,h-1,6);g.stroke();
@@ -181,7 +181,7 @@ function renderDawHeads(){
   var w=$('#dawHeads');if(!w)return;
   w.innerHTML='<div class="lhr" style="gap:4px"><button class="mv" id="dawAddTrk" aria-label="Add audio track" style="width:auto;padding:0 6px;height:28px;font-size:11px">+ Audio</button><button class="mv" id="dawAddInst" aria-label="Add instrument track" style="width:auto;padding:0 6px;height:28px;font-size:11px">+ Inst</button></div>'+tracks.map(function(t,i){var col=DAWCOL[i%DAWCOL.length];return '<div class="lh'+(i===daw.lane?' sel':'')+'" style="--c:'+col+'"><button class="ln" data-lane="'+i+'">'+t.name+'</button><div class="lb">'+
     '<button data-lm="'+i+'" aria-pressed="'+t.mute+'" aria-label="Mute '+t.name+'">M</button><button data-ls="'+i+'" aria-pressed="'+t.solo+'" aria-label="Solo '+t.name+'">S</button>'+
-    '<button class="mx-adv alA" data-lal="'+i+'" aria-pressed="'+alHas(i)+'" aria-label="Automation lanes for '+t.name+'">A</button>'+(t.kind==='audio'?'<button class="arm" data-la="'+i+'" aria-pressed="'+!!t.arm+'" aria-label="Arm '+t.name+' for recording">●</button>':'<span class="kind">'+(t.kind==='drums'?'pads':'inst')+'</span>')+'</div><div class="lhx"><input type="range" class="lvol" min="0" max="1.2" step="0.01" value="'+t.vol+'" data-lvol="'+i+'" aria-label="Volume '+t.name+'"><input type="range" class="lpan" min="-1" max="1" step="0.05" value="'+(t.pan||0)+'" data-lpan="'+i+'" aria-label="Pan '+t.name+'"></div></div>';}).join('');
+    '<button class="mx-adv alA'+((t.ins&&t.ins.length)||alHas(i)?' al-show':'')+'" data-lal="'+i+'" aria-pressed="'+alHas(i)+'" aria-label="Automation lanes for '+t.name+'">A</button>'+(t.kind==='audio'?'<button class="arm" data-la="'+i+'" aria-pressed="'+!!t.arm+'" aria-label="Arm '+t.name+' for recording">●</button>':'<span class="kind">'+(t.kind==='drums'?'pads':'inst')+'</span>')+'</div><div class="lhx"><input type="range" class="lvol" min="0" max="1.2" step="0.01" value="'+t.vol+'" data-lvol="'+i+'" aria-label="Volume '+t.name+'"><input type="range" class="lpan" min="-1" max="1" step="0.05" value="'+(t.pan||0)+'" data-lpan="'+i+'" aria-label="Pan '+t.name+'"></div></div>';}).join('');
   $$('#dawHeads [data-lvol],#dawHeads [data-lpan]').forEach(function(r){r.addEventListener('input',function(){var t=tracks[+(r.getAttribute('data-lvol')||r.getAttribute('data-lpan'))];if(!t)return;if(r.hasAttribute('data-lvol'))t.vol=+r.value;else t.pan=+r.value;applyMix();});r.addEventListener('change',function(){markDirty();try{renderMixer();}catch(e){}});});
   $('#dawAddInst').addEventListener('click',function(){ensureAudio();addInstTrack();renderInsp();});
   $('#dawAddTrk').addEventListener('click',function(){ensureAudio();var i=addAudioTrack();if(i>=0){renderInsp();toast('Audio track added. Arm ● it and press Record, or add a loop.',2400);}});
@@ -211,13 +211,13 @@ function renderInsp(){
       '<div class="btn3"><button class="btn" id="ciSplit">Split at playhead</button><button class="btn" id="ciDup">Duplicate</button><button class="btn" id="ciDel">Delete</button></div>'+
       '<div class="btn3"><button class="btn" id="ciR2">Repeat ×2</button><button class="btn" id="ciR4">Repeat ×4</button><button class="btn" id="ciREnd">Repeat to end</button></div>'+
       (c.tx?'<button class="btn" id="ciFrz">Freeze auto clip (make it mine)</button>':c.gen?'<p class="note" style="margin:0">Made by Song › Sections'+(c.user?' · yours now (edited or frozen), rebuilding leaves it alone':' · auto, rewritten when sections change')+'</p>':'')+'<div class="btn3"><button class="btn" id="ciCopy">Copy</button><button class="btn" id="ciPaste">Paste</button><button class="btn" id="ciMute" aria-pressed="'+!!c.mute+'">'+(c.mute?'Unmute':'Mute')+'</button></div>';
-    if(c.type==='pat'){h+='<div class="row"><span class="mu">Pattern</span><div class="chips" id="ciPat">'+PATN.split('').map(function(n,i){return '<button data-cp="'+i+'" aria-pressed="'+(i===c.p)+'"'+(patHas(patterns[i])?' class="has"':'')+'>'+n+'</button>';}).join('')+'</div></div><button class="btn" id="ciEdit">Edit pattern '+PATN[c.p]+(c.ti===0?' in Pads':' in Song')+'</button>';}
+    if(c.type==='pat'){h+='<div class="row"><span class="mu">Pattern</span><div class="chips" id="ciPat">'+PATN.split('').slice(0,patterns.length).map(function(n,i){return '<button data-cp="'+i+'" aria-pressed="'+(i===c.p)+'"'+(patHas(patterns[i])?' class="has"':'')+'>'+n+'</button>';}).join('')+'</div></div><button class="btn" id="ciEdit">Edit pattern '+PATN[c.p]+(c.ti===0?' in Pads':' in Song')+'</button>'+mcInspRow(c);}
     else{var b=abuf[c.buf],maxF=Math.max(0.01,Math.min(4,c.dur/2));
       h+='<div class="grid2"><label class="ctl"><span class="row"><span>Clip gain</span><output id="ciGo">'+dec(c.gain||0,1)+' dB</output></span><input type="range" id="ciGain" min="-24" max="12" step="0.1" value="'+(c.gain||0)+'"></label>'+
         '<label class="chk" style="justify-content:space-between"><span>Loop ↻ (repeat when extended)</span><input type="checkbox" id="ciLoop"'+(c.loop?' checked':'')+'></label>'+
         '<label class="ctl"><span class="row"><span>Fade in</span><output id="ciFio">'+dec(c.fi,2)+' s</output></span><input type="range" id="ciFi" min="0" max="'+maxF+'" step="0.005" value="'+Math.min(c.fi,maxF)+'"></label>'+
         '<label class="ctl"><span class="row"><span>Fade out</span><output id="ciFoo">'+dec(c.fo,2)+' s</output></span><input type="range" id="ciFo" min="0" max="'+maxF+'" step="0.005" value="'+Math.min(c.fo,maxF)+'"></label></div>';
-      if(c.takes&&c.takes.length>1)h+='<div class="row"><span class="mu">Takes</span><div class="row" style="gap:6px"><button class="mv" id="ciTp" aria-label="Previous take">◀</button><strong>'+(c.takes.indexOf(c.buf)+1)+' / '+c.takes.length+'</strong><button class="mv" id="ciTn" aria-label="Next take">▶</button><button class="btn" id="ciTk" style="min-height:36px;font-size:13px">Keep only this</button></div></div>';
+      h+=compInspRow(c);
       h+='<div class="btn3"><button class="btn" id="ciNorm">Normalize</button><button class="btn" id="ciRev">Reverse</button><button class="btn" id="ciLoopSel">Loop this</button></div>'+clipSendRow(c)+vtInspRow(c)+cfxInspRow(c)+tsInspRow(c)+(b?'<p class="note">Source '+dec(b.duration,2)+' s · '+(b.numberOfChannels>1?'stereo':'mono')+' · '+Math.round(b.sampleRate/100)/10+' kHz</p>':'');}
     el.innerHTML=h;bindInsp(c);return;
   }
@@ -271,7 +271,8 @@ function bindInsp(c){
   $('#ciPaste').addEventListener('click',pasteClip);
   $('#ciMute').addEventListener('click',function(){c.mute=!c.mute;done();});if($('#ciFrz'))$('#ciFrz').addEventListener('click',function(){secFreeze(c);done();toast('Frozen: this clip is yours now. Rebuilding the song leaves it alone.',2400);});
   if(c.type==='pat'){
-    $$('[data-cp]').forEach(function(b){b.addEventListener('click',function(){c.p=+b.getAttribute('data-cp');c.o=0;done();});});
+    $$('[data-cp]').forEach(function(b){b.addEventListener('click',function(){c.p=+b.getAttribute('data-cp');c.o=0;delete c.mt;delete c.mc;delete c.mk;delete c.mov;delete c.mcvs;delete c.mcv;done();});});
+    mcBind(c,done);
     $('#ciEdit').addEventListener('click',function(){setPattern(c.p);if(c.ti===0)showTab('t-pad');else{songSel=c.ti;selectTrack(c.ti);renderTrackSegs();showTab('t-song');}});
   }else{
     $('#ciGain').addEventListener('input',function(e){c.gain=+e.target.value;$('#ciGo').textContent=dec(c.gain,1)+' dB';dawNeed=true;markDirty();});
@@ -279,8 +280,7 @@ function bindInsp(c){
     $('#ciLoop').addEventListener('change',function(e){c.loop=e.target.checked;var b=abuf[c.buf];if(!c.loop&&b)c.dur=Math.min(c.dur,b.duration-c.off);done();});
     $('#ciFi').addEventListener('input',function(e){c.fi=+e.target.value;$('#ciFio').textContent=dec(c.fi,2)+' s';dawNeed=true;markDirty();});
     $('#ciFo').addEventListener('input',function(e){c.fo=+e.target.value;$('#ciFoo').textContent=dec(c.fo,2)+' s';dawNeed=true;markDirty();});
-    if($('#ciTp')){var sw=function(d){var i=c.takes.indexOf(c.buf);c.buf=c.takes[(i+d+c.takes.length)%c.takes.length];done();};$('#ciTp').addEventListener('click',function(){sw(-1);});$('#ciTn').addEventListener('click',function(){sw(1);});
-      $('#ciTk').addEventListener('click',function(){c.takes=[c.buf];done();toast('Other takes removed (Undo brings them back).',1600);});}
+    compBind(c,done);
     clipSendBind(c);
     $('#ciNorm').addEventListener('click',function(){var b=abuf[c.buf];if(!b)return;var pk=0;for(var ch=0;ch<b.numberOfChannels;ch++){var d=b.getChannelData(ch);for(var i=0;i<d.length;i++){var a=Math.abs(d[i]);if(a>pk)pk=a;}}if(pk>0){c.gain=Math.round((20*Math.log10(0.891/pk))*10)/10;done();toast('Clip gain set to '+dec(c.gain,1)+' dB (peak −1 dBFS).',1600);}});
     $('#ciRev').addEventListener('click',function(){var b=abuf[c.buf];if(!b)return;var nb=ctx.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(var ch=0;ch<b.numberOfChannels;ch++){var s=b.getChannelData(ch),d=nb.getChannelData(ch),n=s.length;for(var i=0;i<n;i++)d[i]=s[n-1-i];}var id=abufAdd(nb),k=c.takes.indexOf(c.buf);c.buf=id;if(k>=0)c.takes[k]=id;if(!c.loop)c.off=Math.max(0,b.duration-c.off-c.dur);if(c.rg)c.rg.forEach(function(r){var a=r.a;r.a=Math.max(0,b.duration-r.b);r.b=b.duration-a;});done();});

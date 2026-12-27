@@ -37,8 +37,30 @@ function loudness(chs,sr){var k=chs.map(function(c){return kFilter(c,sr);}),B=Ma
   for(var s=0;s+B<=k[0].length;s+=H){var e=0;k.forEach(function(c){var m=0;for(var i=s;i<s+B;i++)m+=c[i]*c[i];e+=m/B;});bl.push(e);}
   var L=function(e){return -0.691+10*Math.log10(e+1e-20);};var g1=bl.filter(function(e){return L(e)>-70;});if(!g1.length)return -70;
   var m1=g1.reduce(function(a,b){return a+b;},0)/g1.length,th=L(m1)-10,g2=g1.filter(function(e){return L(e)>th;});var m2=g2.reduce(function(a,b){return a+b;},0)/Math.max(1,g2.length);return L(m2);}
-function truePeak(chs){var pk=0;chs.forEach(function(c){for(var i=1;i+2<c.length;i++){var p0=c[i-1],p1=c[i],p2=c[i+1],p3=c[i+2];var a=Math.abs(p1);if(a>pk)pk=a;
-  if((p1>0.5||p1<-0.5)){for(var q=1;q<4;q++){var t=q/4,v=p1+0.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));v=Math.abs(v);if(v>pk)pk=v;}}}});return 20*Math.log10(pk+1e-12);}
+/* 4x oversampled true peak (BS.1770-4 Annex 2 style): 24-tap Kaiser-windowed sinc per phase, evaluated wherever the signal is within 6 dB of its sample peak.
+   Self-contained (the DAW package worker gets it by toString). */
+function truePeak(chs){var K=12,T=truePeak.T;if(!T){T=[];var bes=function(x){var s=1,t=1;for(var k=1;k<30;k++){t*=(x/2)/k;s+=t*t;}return s;},I0=bes(7);
+    for(var p=1;p<4;p++){var tt=p/4,h=new Float64Array(2*K),sum=0,k;for(k=-K+1;k<=K;k++){var d=k-tt,sc=Math.sin(Math.PI*d)/(Math.PI*d),r=d/(K+0.5),w=Math.abs(r)<1?bes(7*Math.sqrt(1-r*r))/I0:0;h[k+K-1]=sc*w;sum+=sc*w;}for(k=0;k<2*K;k++)h[k]/=sum;T.push(h);}truePeak.T=T;}
+  var pk=0;chs.forEach(function(x){var n=x.length,sp=0,i;for(i=0;i<n;i++){var a=x[i]<0?-x[i]:x[i];if(a>sp)sp=a;}if(sp>pk)pk=sp;var thr=sp*0.5;
+    for(i=K;i<n-K-1;i++){var a0=x[i]<0?-x[i]:x[i],a1=x[i+1]<0?-x[i+1]:x[i+1];if(a0<thr&&a1<thr)continue;for(var q=0;q<3;q++){var hq=T[q],s2=0,o=i-K+1;for(var m=0;m<24;m++)s2+=x[o+m]*hq[m];if(s2<0)s2=-s2;if(s2>pk)pk=s2;}}});
+  return 20*Math.log10(pk+1e-12);}
+/* EBU R128 loudness range (3 s short-term, 100 ms hop, -70 LUFS absolute and -20 LU relative gate, 10th..95th percentile) */
+function lraOf(chs,sr){var k=chs.map(function(c){return kFilter(c,sr);}),H=Math.round(0.1*sr),n=Math.floor(k[0].length/H),E=new Float64Array(n),st=[],s=0,j;
+  for(j=0;j<n;j++){var e=0;for(var c=0;c<k.length;c++){var x=k[c];for(var i=j*H;i<(j+1)*H;i++)e+=x[i]*x[i];}E[j]=e/H;}
+  for(j=0;j<n;j++){s+=E[j];if(j>=30)s-=E[j-30];if(j>=29)st.push(-0.691+10*Math.log10(Math.max(0,s)/30+1e-20));}
+  var g=st.filter(function(v){return v>-70;});if(g.length<2)return 0;var m=0;g.forEach(function(v){m+=Math.pow(10,(v+0.691)/10);});var th=-0.691+10*Math.log10(m/g.length)-20;
+  g=g.filter(function(v){return v>th;}).sort(function(a,b){return a-b;});if(g.length<2)return 0;var q=function(p){return g[Math.min(g.length-1,Math.round(p*(g.length-1)))];};return q(0.95)-q(0.10);}
+/* ---------- mastering safety (spec 4): ceiling default −1.0 dBTP, never above 0.0; export blocked above 0.0 dBTP; LRA warning; expected LUFS per target ---------- */
+var TP_MAX=0,TP_DEF=-1;
+function lraWarn(lra){return isFinite(lra)&&lra<3?'Heavily limited: the loudness range is only '+dec(lra,1)+' LU (under 3). The master is squashed, so every section will sound the same level and choruses lose their lift. A lower target keeps the song breathing.':'';}
+function tgtNote(v){var d=Math.round(v+14);return '≈ '+String(v).replace('-','−')+' LUFS'+(d>0?', '+d+' dB louder than streaming (−14): apps will turn it down':d<0?', '+(-d)+' dB quieter than streaming (−14)':', streaming level');}
+function tpTrim(chs,tp,ceil){var g=Math.pow(10,(ceil-0.02-tp)/20);chs.forEach(function(c){for(var i=0;i<c.length;i++)c[i]*=g;});return chs;}
+/* resolves true to export (after lowering to −1.0 dBTP when the peak was over 0.0), false when the user cancels */
+function tpGate(tp){if(!(tp>TP_MAX))return Promise.resolve(true);return new Promise(function(res){var d=document.createElement('div');d.id='tpGate';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML='<div class="card" style="max-width:360px"><b>Export blocked: true peak +'+dec(tp,1)+' dBTP</b><p class="note">That is above 0.0 dBTP (measured 4× oversampled), so it can crackle after MP3/AAC conversion and on many players. Lower the ceiling to −1.0 dBTP and export: the whole file gets '+dec(tp+1,1)+' dB quieter, nothing else changes.</p>'+
+    '<div class="btns"><button class="btn primary" id="tpLower">Lower ceiling to −1.0 dBTP and export</button><button class="btn" id="tpCancel">Cancel</button></div></div>';
+  document.body.appendChild(d);var done=function(v){d.remove();res(v);};d.querySelector('#tpLower').addEventListener('click',function(){done(true);});d.querySelector('#tpCancel').addEventListener('click',function(){done(false);});setTimeout(function(){var b=d.querySelector('#tpLower');if(b)b.focus();},30);});}
 /* live metering */
 var MT={mom:[],st:[],last:0,tgt:-14};
 function meterInsert(){if(offlineRender||!N.clip)return;var hs=BQ('highshelf',1682,0.7);hs.gain.value=4;var hp=BQ('highpass',38,0.5),sp=ctx.createChannelSplitter(2);N.mL=ctx.createAnalyser();N.mR=ctx.createAnalyser();N.mL.fftSize=N.mR.fftSize=2048;
@@ -90,7 +112,7 @@ function hitTarget(){if(!ensureAudio())return;if(seq.bounce||stemsRunning){toast
     $('#hitNote').textContent='Master '+Math.round(nv*100)+'% → export ≈ '+dec(best.t.lu,1)+' LUFS, limiter −'+dec(gr.avg,1)+' dB avg / −'+dec(gr.max,1)+' dB max.'+(capped?' Master is at maximum: raise track levels to get louder.':'')+(gr.avg>3?' The limiter works hard here: expect less punch. A lower target or a cleaner mix keeps transients.':'');
     toast('Master set to '+Math.round(nv*100)+'% for '+tgt+' LUFS.',2000);
   }).catch(function(e){console.error(e);toast('Could not measure in this browser.');}).then(function(){seq.bounce=false;btn.textContent=orig;});}
-function jsMaster(chs,sr,ceilDb){
+function jsMaster(chs,sr,ceilDb){ceilDb=Math.min(0,isFinite(ceilDb)?ceilDb:-1);
   var n=chs[0].length,LA=Math.max(8,Math.round(sr*0.0015)),ceil=Math.pow(10,(ceilDb-0.35)/20),rel=1-Math.exp(-1/(sr*0.08)),att=1-Math.exp(-1/(LA/3)),tgt=new Float32Array(n),i;
   for(i=0;i<n;i++){var p=0;for(var c=0;c<chs.length;c++){var a=Math.abs(chs[c][i]),b2=i+1<n?Math.abs(chs[c][i+1]):a,m=Math.max(a,b2)*1.02+Math.abs(a-b2)*0.15;if(m>p)p=m;}tgt[i]=p>ceil?ceil/p:1;}
   // sliding minimum over the look-ahead window (monotonic deque)
@@ -99,6 +121,8 @@ function jsMaster(chs,sr,ceilDb){
   var g=1,curve=softClipCurve(Math.pow(10,(ceilDb-0.1)/20)),cn=curve.length-1,grMin=1,grS=0,grN=0;
   for(i=0;i<n;i++){var m2=mn[i];g+=(m2<g?att:rel)*(m2-g);if(m2<g&&g-m2>0.5)g=m2;if(g<grMin)grMin=g;if((i&15)===0&&Math.abs(chs[0][i])+Math.abs(chs[chs.length-1][i])>0.1){grS+=-20*Math.log10(g);grN++;}
     for(var c2=0;c2<chs.length;c2++){var x=chs[c2][i]*g;var f=(Math.max(-1,Math.min(1,x))+1)/2*cn,j=Math.floor(f),fr=f-j;chs[c2][i]=j>=cn?curve[cn]:curve[j]+(curve[j+1]-curve[j])*fr;}}
-  chs.gr={max:-20*Math.log10(grMin),avg:grN?grS/grN:0};return chs;}
+  /* the look-ahead works on samples: measure the 4x true peak and trim any inter-sample overshoot, so the file never passes the ceiling */
+  var tpo=truePeak(chs);if(tpo>ceilDb-0.02){var tg=Math.pow(10,(ceilDb-0.04-tpo)/20);for(var c3=0;c3<chs.length;c3++){var z=chs[c3];for(i=0;i<n;i++)z[i]*=tg;}tpo=ceilDb-0.04;}
+  chs.gr={max:-20*Math.log10(grMin),avg:grN?grS/grN:0};chs.tp=tpo;return chs;}
 
 /* ---------- PIANO ROLL 2: drag edit, chords, progressions, velocity, bar tools ---------- */

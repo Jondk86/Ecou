@@ -3,7 +3,7 @@ var PADCOL={kick:'#D4FF3A',snare:'#5CE1E6',hat:'#FF8A5B',perc:'#B69CFF',fx:'#F4F
 var PADNAMES=['Kick','Snare','Clap','Rim','Closed Hat','Open Hat','Shaker','Cowbell','Tom Lo','Tom Mid','Tom Hi','Crash','808 Sub','Zap','Glass','Choir'];
 var PADCLS=['kick','snare','snare','perc','hat','hat','hat','perc','perc','perc','perc','hat','kick','fx','fx','fx'];
 for(var pi0=0;pi0<16;pi0++)pads.push({name:PADNAMES[pi0],cls:PADCLS[pi0],buf:null,level:1,tune:0,decay:1,pan:0,choke:(pi0===4||pi0===5)?1:0,pat:new Array(16).fill(false)});
-function trigPad(i,vel,when,semi){
+function trigPad(i,vel,when,semi){if(when==null&&!offlineRender&&typeof lcPad==='function')lcPad(i,vel);
   if(!ensureAudio())return;if(fm1Out(0)&&!offlineRender){var tw=Math.max(when||0,ctx.currentTime),nn=36+i,v7=Math.max(1,Math.min(127,Math.round((vel==null?0.8:vel)*127)));fm1Note(0,nn,v7,tw,true);fm1Note(0,nn,0,tw+0.09,false);return;}if(roSkip(0)){var pk=pads[i];if(pk&&pk.buf&&pk.cls==='kick')duckAt(Math.max(when||0,ctx.currentTime));return;}var p=pads[i];if(!p||!p.buf)return;
   var t=Math.max(when||0,ctx.currentTime);
   if(p.choke){padVoices.forEach(function(v){if(v.choke===p.choke&&!v.dead){v.dead=true;v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,0.008);try{v.src.stop(t+0.06);}catch(e){}}});}
